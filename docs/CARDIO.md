@@ -13,9 +13,6 @@ advised before lifting.
 - **Warm-up (advised)**: 5 easy minutes on a machine your gym has (treadmill, bike,
   elliptical, rower, stair climber, jump rope), or marching and jumping jacks on a mat.
   One tap logs it.
-- **Finisher (optional)**: 8 to 10 minutes of intervals, for fat loss and recomposition
-  goals or when cardio is set to "lots". Jump rope or bodyweight HIIT when there are no
-  machines.
 - **Cool-down (optional)**: up to 6 stretches matched to the muscles trained, with
   holds and how-to. Code: `engine/cooldown.py`.
 - **Activity**: log anything, any day, including rest days and gym-free days.
@@ -52,8 +49,9 @@ Estimates are often off by about 20%, which is why they're marked.
 
 ## Weekly cardio
 
-Set in Profile: **Auto** (follows the goal), none (0), light (75), regular (150) or lots
-(225 minutes a week). Auto is regular for fat loss and light for the other goals.
+Set in Profile as a number: **minutes a week**, with − / + in 15-minute steps or typed
+in (0 to 1200). Left on automatic it follows the goal: 150 minutes for fat loss, 75 for
+the other goals. "Use automatic" goes back to that.
 Stretching, cool-downs and mat (floor strength) workouts are logged but don't count as
 cardio minutes; HIIT and jump rope do. Progress → Training shows the week day by day.
 
@@ -69,6 +67,13 @@ cardio minutes; HIIT and jump rope do. Progress → Training shows the week day 
 
 ## The coach
 
-The coach sees the cardio target, what's logged this week, today's warm-up, finisher and
+The coach sees the cardio target, what's logged this week, today's warm-up and
 stretches, and where you're training. It can propose **Train at home on a mat today**
 (and back to the gym), checked by the engine like every other action.
+
+## Why there's no finisher
+
+Earlier versions suggested an optional 8-10 minute interval "finisher" after lifting.
+Testers found it cluttered the Today screen, and it duplicated the weekly cardio target,
+which already covers the same goal. It was removed; any intervals can still be logged as
+cardio.

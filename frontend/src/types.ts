@@ -82,7 +82,6 @@ export type Suggestion = { activity: string; minutes: number; text: string; done
 export type Stretch = { id: string; name: string; seconds: number; each_side: boolean; how: string };
 export type ActivityToday = {
   warmup: Suggestion | null;
-  finisher: Suggestion | null;
   cooldown: Stretch[];
   cooldown_minutes: number;
   rest_day: string | null;
@@ -93,6 +92,8 @@ export type ActivityToday = {
 export type ActivityWeek = {
   level: CardioLevel;
   chosen: CardioLevel | null;
+  chosen_minutes?: number | null; // minutes a week you set (null: automatic)
+  goal_minutes?: number; // the automatic target, from your goal
   target_minutes: number;
   done_minutes: number;
   days: { date: string; minutes: number }[];

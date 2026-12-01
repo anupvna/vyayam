@@ -69,8 +69,8 @@ describe("logging helpers", () => {
   });
 
   it("labels weights so dumbbells and the bar are clear", () => {
-    expect(weightHint("dumbbell", "imperial")).toBe("lb, each dumbbell");
-    expect(weightHint("barbell_upper", "metric")).toBe("kg, bar included");
+    expect(weightHint("dumbbell", "imperial")).toBe("lb each");
+    expect(weightHint("barbell_upper", "metric")).toBe("kg with bar");
     expect(weightHint(null, "metric")).toBe("Added kg");
     expect(targetLine({ ...target, weight_kg: 20 }, "metric", "dumbbell")).toBe("20 kg each × 6+ reps");
     expect(parseSet("", "8", "metric", "barbell_lower")).toEqual({ error: "Include the bar's weight (a standard bar is 20 kg)." });

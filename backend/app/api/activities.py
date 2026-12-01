@@ -1,5 +1,5 @@
 """Cardio and floor work: log anything that isn't a lifting set, see this week's
-cardio against the goal-based target, and get today's warm-up, finisher, cool-down
+cardio against your weekly target, and get today's warm-up, cool-down
 and rest-day suggestions. Everything here is optional.
 """
 
@@ -22,7 +22,6 @@ from app.engine.cardio import (
     Level,
     cardio_level,
     estimate_calories,
-    finisher,
     met_for,
     rest_day,
     warmup,
@@ -209,6 +208,8 @@ async def delete_activity(
 class WeekOut(BaseModel):
     level: Level  # what's in effect
     chosen: Level | None  # what the person picked (None: decided by the goal)
+    chosen_minutes: int | None  # minutes a week the person set (None: automatic)
+    goal_minutes: int  # the automatic target, from the goal
     target_minutes: int
     done_minutes: int
     days: list[dict]  # [{date, minutes}] Monday to Sunday
@@ -219,6 +220,10 @@ class LevelIn(BaseModel):
     level: Level | None  # None: let the goal decide
 
 
+class TargetIn(BaseModel):
+    minutes: int | None = Field(ge=0, le=1200)  # None: automatic, from the goal
+
+
 @router.get("/week", response_model=WeekOut)
 async def activity_week(
     today: date,
@@ -226,7 +231,7 @@ async def activity_week(
     conn: asyncpg.Connection = Depends(get_conn),
 ) -> WeekOut:
     profile = await conn.fetchrow(
-        "SELECT goal, cardio_level FROM profiles WHERE user_id = $1", user.id
+        "SELECT goal, cardio_level, cardio_minutes FROM profiles WHERE user_id = $1", user.id
     )
     if profile is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Finish setup first")
@@ -236,10 +241,15 @@ async def activity_week(
     per_day = {start + timedelta(days=i): 0.0 for i in range(7)}
     for a in cardio:
         per_day[a.day] += a.minutes
+    chosen_minutes = profile["cardio_minutes"]
     return WeekOut(
-        level=cardio_level(profile["goal"], profile["cardio_level"]),
+        level="none"
+        if chosen_minutes == 0
+        else cardio_level(profile["goal"], profile["cardio_level"]),
         chosen=profile["cardio_level"],
-        target_minutes=weekly_target(profile["goal"], profile["cardio_level"]),
+        chosen_minutes=chosen_minutes,
+        goal_minutes=weekly_target(profile["goal"], None),
+        target_minutes=weekly_target(profile["goal"], profile["cardio_level"], chosen_minutes),
         done_minutes=round(sum(per_day.values())),
         days=[{"date": d, "minutes": round(m)} for d, m in per_day.items()],
         activities=items,
@@ -256,6 +266,22 @@ async def set_level(
     await conn.execute(
         "UPDATE profiles SET cardio_level = $2 WHERE user_id = $1", user.id, body.level
     )
+    return await activity_week(today=today, user=user, conn=conn)
+
+
+@router.put("/target", response_model=WeekOut)
+async def set_target(
+    body: TargetIn,
+    today: date,
+    user: CurrentUser = Depends(csrf_user),
+    conn: asyncpg.Connection = Depends(get_conn),
+) -> WeekOut:
+    """Cardio minutes a week, as a number you choose (or None for automatic)."""
+    done = await conn.execute(
+        "UPDATE profiles SET cardio_minutes = $2 WHERE user_id = $1", user.id, body.minutes
+    )
+    if done == "UPDATE 0":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Finish setup first")
     return await activity_week(today=today, user=user, conn=conn)
 
 
@@ -276,7 +302,6 @@ class StretchOut(BaseModel):
 
 class TodayOut(BaseModel):
     warmup: SuggestionOut | None
-    finisher: SuggestionOut | None
     cooldown: list[StretchOut]
     cooldown_minutes: int
     rest_day: str | None
@@ -307,7 +332,6 @@ async def activity_today(
     week = await activity_week(today=today, user=user, conn=conn)
     day = await get_today(today=today, minutes=None, user=user, conn=conn)
     equipment = await _equipment_today(conn, user, today)
-    goal = await conn.fetchval("SELECT goal FROM profiles WHERE user_id = $1", user.id)
     mine = [a for a in week.activities if a.day == today]
     parts = {a.part for a in mine}
 
@@ -325,9 +349,6 @@ async def activity_today(
         stretches = cooldown(muscles)
     return TodayOut(
         warmup=suggestion(warmup(equipment), "warmup") if training else None,
-        finisher=suggestion(finisher(goal, week.level, equipment), "finisher")
-        if training
-        else None,
         cooldown=[StretchOut(**vars(s)) for s in stretches],
         cooldown_minutes=minutes(stretches) if stretches else 0,
         rest_day=None if training else rest_day(week.level, week.done_minutes, week.target_minutes),

@@ -43,8 +43,8 @@ export const barWeight = (u: UnitSystem): string => (u === "metric" ? "20 kg" : 
 /** The label above the weight box: dumbbells are per dumbbell, barbells include the bar. */
 export function weightHint(load: Load | undefined, u: UnitSystem): string {
   const unit = unitLabel(u);
-  if (load === "dumbbell") return `${unit}, each dumbbell`;
-  if (isBarbell(load)) return `${unit}, bar included`;
+  if (load === "dumbbell") return `${unit} each`;
+  if (isBarbell(load)) return `${unit} with bar`;
   if (load === null) return `Added ${unit}`;
   return unit;
 }

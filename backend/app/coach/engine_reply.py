@@ -156,8 +156,6 @@ def reply(message: str, ctx: CoachContext) -> tuple[str, list[Action]]:
         parts = []
         if c["warm_up_today"]:
             parts.append(f"Warm-up (advised): {c['warm_up_today']}")
-        if c["finisher_today"]:
-            parts.append(c["finisher_today"])
         if c["rest_day_suggestion"]:
             parts.append(c["rest_day_suggestion"])
         parts.append(

@@ -130,12 +130,12 @@ export function GymsPage() {
             </div>
             {g.equipment.length > 0 && (
               <div className="gear">
-                {g.equipment.slice(0, 5).map((id) => (
+                {g.equipment.slice(0, 4).map((id) => (
                   <span key={id}>
                     <EquipmentArt id={id} size={34} />
                   </span>
                 ))}
-                {g.equipment.length > 5 && <span className="more">+{g.equipment.length - 5}</span>}
+                {g.equipment.length > 4 && <span className="more">+{g.equipment.length - 4}</span>}
               </div>
             )}
             <div className="actions">

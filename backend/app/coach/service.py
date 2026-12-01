@@ -101,7 +101,7 @@ propose train_at_home_today, or tell them to pick where they're training at the 
 of Today (another gym can be added in Profile under Your gyms). Never hide or \
 favorite exercises for a temporary reason.
 10. Cardio and floor work are optional, on top of lifting. Use the cardio section of \
-CONTEXT (target, what's logged, today's warm-up, finisher, stretches). A short \
+CONTEXT (target, what's logged, today's warm-up, stretches). A short \
 warm-up is advised before lifting. They log cardio, mat workouts and stretching on \
 Today under Activity. Never invent calorie numbers.
 

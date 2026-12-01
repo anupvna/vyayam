@@ -120,7 +120,7 @@ export function BodySection({ today, profile }: Props) {
     return {
       ...o,
       legend: { top: 0, left: 0, textStyle: { color: INK.secondary }, itemWidth: 14, itemHeight: 8 },
-      grid: { ...o.grid, top: 34 },
+      grid: { ...o.grid, top: 62 }, // room for the legend, then the unit above the axis
       xAxis: { ...o.xAxis, max: end },
       yAxis: { ...o.yAxis, name: wUnit, nameTextStyle: { color: INK.muted } },
       series: [
@@ -212,7 +212,7 @@ export function BodySection({ today, profile }: Props) {
     return {
       ...o,
       legend: { top: 0, left: 0, textStyle: { color: INK.secondary }, itemWidth: 14, itemHeight: 8 },
-      grid: { ...o.grid, top: 34, right: 52 },
+      grid: { ...o.grid, top: 62, right: 52 },
       yAxis: { ...o.yAxis, name: lengthUnit(u), nameTextStyle: { color: INK.muted } },
       series: lines.map((m, i) => ({
         name: m.label,

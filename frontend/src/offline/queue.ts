@@ -165,7 +165,6 @@ function applyActivities<T>(path: string, data: T, pending: OutboxItem[]): T {
     ...t,
     activities,
     warmup: t.warmup && { ...t.warmup, done: parts.has("warmup") },
-    finisher: t.finisher && { ...t.finisher, done: parts.has("finisher") },
     week_done: t.week_done + fresh.reduce((n, a) => n + cardioMinutes(a), 0),
   } as unknown as T;
 }

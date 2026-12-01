@@ -1,5 +1,5 @@
 """Cardio and floor work: what can be logged, calorie estimates, weekly targets, and
-the warm-up / finisher / rest-day suggestions shown on Today. Pure functions.
+the warm-up and rest-day suggestions shown on Today. Pure functions.
 
 Nothing here is compulsory: lifting plans never depend on cardio. A short warm-up is
 advised before lifting; everything else is a suggestion.
@@ -106,8 +106,11 @@ def cardio_level(goal: str, chosen: str | None) -> Level:
     return chosen if chosen in LEVEL_MINUTES else LEVEL_FOR_GOAL.get(goal, "light")  # type: ignore[return-value]
 
 
-def weekly_target(goal: str, chosen: str | None) -> int:
-    """Minutes of cardio a week to aim for (on top of lifting)."""
+def weekly_target(goal: str, chosen: str | None, minutes: int | None = None) -> int:
+    """Minutes of cardio a week to aim for (on top of lifting): the number you chose,
+    else from the level, else from the goal."""
+    if minutes is not None:
+        return minutes
     return LEVEL_MINUTES[cardio_level(goal, chosen)]
 
 
@@ -166,29 +169,6 @@ def warmup(equipment: frozenset[str]) -> Suggestion:
     return Suggestion(
         "hiit", 5, "5 minutes of marching on the spot, arm circles and easy jumping jacks. "
         "Then 1 or 2 light sets of your first exercise."
-    )  # fmt: skip
-
-
-def finisher(goal: str, level: Level, equipment: frozenset[str]) -> Suggestion | None:
-    """An optional 8-10 minute finisher after lifting, for goals that benefit."""
-    if level == "none" or (goal not in ("fat_loss", "recomposition") and level != "lots"):
-        return None
-    for a in ("bike", "rower", "elliptical", "treadmill", "stair_climber"):
-        if ACTIVITY_BY_ID[a].equipment in equipment:
-            name = ACTIVITY_BY_ID[a].name.lower()
-            return Suggestion(
-                a,
-                10,
-                f"Optional: 10 minutes of intervals on the {name}: "
-                "30 seconds hard, 60 seconds easy.",
-            )
-    if "jump_rope" in equipment:
-        return Suggestion(
-            "jump_rope", 8, "Optional: 8 rounds of 30 seconds skipping, 30 seconds rest."
-        )
-    return Suggestion(
-        "hiit", 9, "Optional: 3 rounds of 30 seconds each of burpees, mountain climbers and "
-        "jump squats, with a minute's rest between rounds."
     )  # fmt: skip
 
 

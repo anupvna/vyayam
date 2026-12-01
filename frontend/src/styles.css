@@ -554,7 +554,14 @@ textarea:focus {
   margin: 0 auto;
   padding: 1.25rem 1.25rem calc(6.5rem + env(safe-area-inset-bottom));
   display: grid;
+  /* minmax(0, …): a wide child (a row of icons, a long word) shrinks or scrolls
+     instead of pushing the whole page past the screen edge. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.1rem;
+}
+
+.card {
+  min-width: 0;
 }
 
 .page-head {
@@ -699,6 +706,7 @@ textarea:focus {
 
 .gear {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
   color: var(--brass);
 }
@@ -706,8 +714,8 @@ textarea:focus {
 .gear span {
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
   border-radius: 14px;
   background: var(--raised);
 }
@@ -1324,10 +1332,11 @@ input[type="search"] {
   font-size: 1.15rem;
 }
 
-.set-entry .hint {
+.logger .set-entry .hint {
   display: block;
-  min-height: 2.4em;
-  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ---------- rest timer and toast ---------- */
@@ -2063,10 +2072,8 @@ figcaption {
 }
 
 .extra {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.8rem;
+  display: grid;
+  gap: 0.35rem;
   padding: 0.8rem 0.9rem;
   border-radius: 14px;
   border: 1px dashed var(--line);
@@ -2696,4 +2703,56 @@ figcaption {
   min-height: 38px;
   padding: 0 0.9rem;
   font-size: 0.88rem;
+}
+
+/* Warm-up: heading, text, then the minutes and the button on their own row. */
+.extra .log-minutes {
+  margin-top: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.extra-done {
+  justify-self: start;
+}
+
+/* Cardio each week. */
+.cardio-card {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.cardio-card h2,
+.cardio-card p {
+  margin: 0;
+}
+
+.cardio-row {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.stepper-input {
+  width: 4.2rem;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  font-family: var(--display);
+  font-size: 1.2rem;
+  color: var(--ivory);
+  padding: 0;
+  min-height: 0;
+}
+
+.card-head {
+  flex-wrap: wrap;
+}
+
+.card-head > div {
+  min-width: 0;
+}
+
+.gym-card .badge {
+  flex: none;
+  white-space: nowrap;
 }

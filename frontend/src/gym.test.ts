@@ -26,3 +26,15 @@ describe("plan preferences", () => {
     expect(shareLine(null, 5)).toContain("whenever it fits");
   });
 });
+
+describe("cardio each week", () => {
+  it("steps in 15-minute blocks, within 0 and 1200", async () => {
+    const { stepMinutes } = await import("./components/CardioLevelCard");
+    expect(stepMinutes(150, 1)).toBe(165);
+    expect(stepMinutes(150, -1)).toBe(135);
+    expect(stepMinutes(100, 1)).toBe(105);
+    expect(stepMinutes(100, -1)).toBe(90);
+    expect(stepMinutes(0, -1)).toBe(0);
+    expect(stepMinutes(1200, 1)).toBe(1200);
+  });
+});

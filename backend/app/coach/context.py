@@ -235,7 +235,6 @@ async def build(conn: asyncpg.Connection, user: CurrentUser, today: date) -> Coa
                 for a in cardio_week.activities
             ],
             "warm_up_today": cardio_today.warmup.text if cardio_today.warmup else None,
-            "finisher_today": cardio_today.finisher.text if cardio_today.finisher else None,
             "rest_day_suggestion": cardio_today.rest_day,
             "cool_down_stretches_today": [x.name for x in cardio_today.cooldown],
         },

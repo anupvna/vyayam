@@ -7,7 +7,6 @@ import pytest
 from app.engine.cardio import (
     ACTIVITIES,
     estimate_calories,
-    finisher,
     met_for,
     met_from_speed,
     rest_day,
@@ -69,15 +68,6 @@ def test_warmup_uses_what_the_gym_has() -> None:
     assert warmup(frozenset({"rower"})).activity == "rower"
     assert warmup(MAT).activity == "hiit"  # marching and jumping jacks
     assert warmup(MAT).minutes == 5
-
-
-def test_finisher_only_when_it_helps() -> None:
-    assert finisher("muscle_gain", "light", frozenset({"bike"})) is None
-    assert finisher("fat_loss", "none", frozenset({"bike"})) is None
-    assert finisher("fat_loss", "regular", frozenset({"bike"})).activity == "bike"
-    assert finisher("fat_loss", "regular", frozenset({"jump_rope"})).activity == "jump_rope"
-    assert finisher("fat_loss", "regular", MAT).activity == "hiit"
-    assert finisher("strength", "lots", frozenset({"rower"})).activity == "rower"
 
 
 def test_rest_day_suggestion_tracks_the_week() -> None:

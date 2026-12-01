@@ -168,7 +168,7 @@ describe("activities offline", () => {
   it("shows waiting activities on today's card and ticks the warm-up", () => {
     const today = {
       warmup: { activity: "treadmill", minutes: 5, text: "", done: false },
-      finisher: null, cooldown: [], cooldown_minutes: 0, rest_day: null, activities: [] as Activity[], week_target: 150, week_done: 10,
+      cooldown: [], cooldown_minutes: 0, rest_day: null, activities: [] as Activity[], week_target: 150, week_done: 10,
     };
     const out = applyPending("/activities/today?today=2026-11-16", today, [
       post(1, preview("w", "2026-11-16", "warmup", 5)),

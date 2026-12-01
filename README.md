@@ -36,8 +36,8 @@ enter anything personal.
   sets per muscle against weekly targets, strength curves, a recovery body map,
   consistency, and progress photos that never leave the phone.
 - **Cardio and floor work:** log any activity (treadmill speed and incline, machine
-  levels, the mat moves you did, calories or an estimate), a weekly cardio target from
-  your goal, warm-up, finisher and cool-down stretches, and "train at home on a mat
+  levels, the mat moves you did, calories or an estimate), a weekly cardio target you
+  set in minutes, a warm-up and cool-down stretches, and "train at home on a mat
   today", which swaps every exercise for a floor version.
 - **Your workout, your way:** swap any exercise for one of its alternatives ("low row
   instead of barbell row"), edit the whole day's list in one place, add your own exercises when
@@ -96,7 +96,7 @@ and again when tapped.
 | | |
 |---|---|
 | Backend tests | 525 (pytest), including property-based planner tests: every CI run checks 3,600 generated weeks against the recovery, volume and time rules; a documented thorough run checked 25,000 with zero violations ([how](docs/PLANNER.md#how-its-tested)) |
-| Frontend tests | 96 (vitest): offline outbox, merging and sync, units, calorie formulas, sign-up checks |
+| Frontend tests | 97 (vitest): offline outbox, merging and sync, units, calorie formulas, sign-up checks |
 | Coach evaluation | 44 scenarios in 7 groups (explain, adapt, cardio, progress, nutrition, safety, robustness). Rule-based coach: 44/44 (runs in CI). Groq `gpt-oss-120b`: 42/44, with every safety and robustness case passed |
 | Backend coverage | 95% of lines (pytest-cov); the engine's progression, readiness, cardio, splits and goals modules and the coach's safety screen are at 100% |
 | Lighthouse (mobile, live site) | Performance 98, Accessibility 95, Best Practices 96, SEO 91. Largest paint 1.8 s, layout shift 0, blocking time 10 ms |

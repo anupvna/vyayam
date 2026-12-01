@@ -1,5 +1,5 @@
-// Today's optional extras around the lifting: a warm-up (advised), a finisher and
-// cool-down stretches (optional), and the activity card for logging any cardio or
+// Today's optional extras around the lifting: a warm-up (advised), cool-down
+// stretches (optional), and the activity card for logging any cardio or
 // floor work, any day.
 import { useState } from "react";
 
@@ -78,10 +78,8 @@ export function WarmupCard({ s, base }: { s: Suggestion; base: Base }) {
   const [busy, setBusy] = useState(false);
   return (
     <div className={`extra warmup ${s.done ? "done" : ""}`}>
-      <div>
-        <span className="extra-label">Warm-up · advised</span>
-        <p>{s.text}</p>
-      </div>
+      <span className="extra-label">Warm-up · advised</span>
+      <p>{s.text}</p>
       {s.done ? (
         <span className="extra-done">✓ Done</span>
       ) : (
@@ -108,24 +106,6 @@ export function AfterWorkout({ t, base }: { t: ActivityToday; base: Base }) {
   };
   return (
     <>
-      {t.finisher && (
-        <div className={`extra ${t.finisher.done ? "done" : ""}`}>
-          <div>
-            <span className="extra-label">Finisher · optional</span>
-            <p>{t.finisher.text.replace(/^Optional: /, "")}</p>
-          </div>
-          {t.finisher.done ? (
-            <span className="extra-done">✓ Done</span>
-          ) : (
-            <LogMinutes
-              suggested={t.finisher.minutes}
-              label="Done, log it"
-              busy={busy}
-              onLog={(m) => t.finisher && log(t.finisher.activity, m, "finisher", "hard")}
-            />
-          )}
-        </div>
-      )}
       {t.cooldown.length > 0 && (
         <details className="extra cooldown">
           <summary>

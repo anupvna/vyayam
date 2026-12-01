@@ -111,7 +111,7 @@ async def test_today_suggestions(make_user: UserFactory) -> None:
     await _ready(c)
     t = (await c.get(f"/api/activities/today?today={MONDAY}")).json()
     assert t["warmup"]["activity"] == "treadmill" and t["warmup"]["done"] is False
-    assert t["finisher"] is not None  # fat loss
+    assert "finisher" not in t  # removed: cardio is set as a weekly number instead
     assert len(t["cooldown"]) >= 2 and t["cooldown_minutes"] >= 1
     assert t["rest_day"] is None
 
@@ -194,3 +194,21 @@ async def test_catalog_lists_activities_and_floor_moves(make_user: UserFactory) 
     assert groups == {"core", "legs", "upper", "hiit", "stretch"}
     assert {"mat", "jump_rope", "stair_climber"} <= {e["id"] for e in cat["equipment"]}
     assert any(p["id"] == "mat" for p in cat["presets"])
+
+
+async def test_weekly_cardio_target_is_a_number_you_choose(make_user: UserFactory) -> None:
+    me = await make_user("a@example.com")
+    await _ready(me)
+    week = (await me.get(f"/api/activities/week?today={MONDAY}")).json()
+    assert week["chosen_minutes"] is None and week["target_minutes"] == week["goal_minutes"]
+    resp = await me.put(f"/api/activities/target?today={MONDAY}", json={"minutes": 90})
+    assert resp.status_code == 200
+    assert resp.json()["target_minutes"] == 90 and resp.json()["chosen_minutes"] == 90
+    today = (await me.get(f"/api/activities/today?today={MONDAY}")).json()
+    assert today["week_target"] == 90
+    zero = await me.put(f"/api/activities/target?today={MONDAY}", json={"minutes": 0})
+    assert zero.json()["target_minutes"] == 0 and zero.json()["level"] == "none"
+    bad = await me.put(f"/api/activities/target?today={MONDAY}", json={"minutes": 5000})
+    assert bad.status_code == 422
+    auto = await me.put(f"/api/activities/target?today={MONDAY}", json={"minutes": None})
+    assert auto.json()["target_minutes"] == auto.json()["goal_minutes"]
