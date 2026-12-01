@@ -29,7 +29,13 @@ from math import ceil
 from typing import Literal
 
 from app.engine.alternatives import is_available, is_safe
-from app.engine.splits import MAJOR_MUSCLES, SessionTemplate, Slot, template_from_muscles
+from app.engine.splits import (
+    MAJOR_MUSCLES,
+    MUSCLE_PATTERNS,
+    SessionTemplate,
+    Slot,
+    template_from_muscles,
+)
 from app.library import Exercise
 
 # ---------------------------------------------------------------- constants
@@ -71,6 +77,10 @@ TOP_UP = frozenset(
         "abs",
     }
 )
+# With a favourites share set, the other exercises change every few weeks: long enough
+# to progress on them, short enough for variety.
+ROTATE_EVERY_WEEKS = 4
+
 LIGHT_GEAR = frozenset({"resistance_bands", "suspension_trainer"})
 
 ALL_MUSCLES = (
@@ -97,6 +107,10 @@ class PlanContext:
     injured: frozenset[str] = frozenset()
     favorites: frozenset[str] = frozenset()
     hidden: frozenset[str] = frozenset()
+    # Personal choices. None = the planner decides (the template's exercises, and a
+    # favourite always wins its slot).
+    exercises_per_session: int | None = None  # 3 to 10
+    favorite_share: int | None = None  # percent of each session from favourites
 
 
 @dataclass(frozen=True)
@@ -138,6 +152,7 @@ class DayPlan:
     swapped: bool = False
     moved: bool = False  # session changed because of a skip or swap elsewhere
     place: str | None = None  # training somewhere other than the active gym (places.py)
+    edited: bool = False  # the user swapped, removed or added exercises for this day
 
     @property
     def minutes(self) -> int:
@@ -234,11 +249,21 @@ def loading_rank(exercise: Exercise, equipment: frozenset[str]) -> int:
 
 
 def choose_exercise(
-    slot: Slot, ctx: PlanContext, library: list[Exercise], used: set[str]
+    slot: Slot,
+    ctx: PlanContext,
+    library: list[Exercise],
+    used: set[str],
+    *,
+    favorites_first: bool = True,
+    rotation: int = 0,
 ) -> Exercise | None:
     """Best exercise for a slot. Hard filters: equipment, injuries, hidden, not
     already in this session. Ranking: pattern order, same kind, favorites, loading
-    (weights > bands > bodyweight), difficulty closest to experience, name."""
+    (weights > bands > bodyweight), difficulty closest to experience, name.
+
+    `favorites_first=False` ranks favourites last instead (a slot meant for something
+    else). `rotation` picks the next equally good exercise instead of the first, so
+    those slots change every few weeks; 0 gives the usual pick."""
     ok = [
         e
         for e in library
@@ -246,51 +271,89 @@ def choose_exercise(
         and e.id not in ctx.hidden
         and is_available(e, ctx.equipment)
         and is_safe(e, ctx.injured)
+        # Exercises not planned by default still come in as favourites or for variety.
+        and (e.planned or e.id in ctx.favorites or not favorites_first)
     ]
     want = PREFERRED_DIFFICULTY[ctx.experience]
 
+    def fav(e: Exercise) -> bool:
+        return (e.id not in ctx.favorites) if favorites_first else (e.id in ctx.favorites)
+
+    def pick(candidates: list[Exercise], core) -> Exercise:
+        best = min(core(e) for e in candidates)
+        tier = sorted(
+            (e for e in candidates if core(e) == best),
+            key=lambda e: (abs(e.difficulty - want), e.name),
+        )
+        return tier[rotation % len(tier)]
+
     by_pattern = [e for e in ok if e.pattern in slot.patterns]
     if by_pattern:
-        return min(
+        return pick(
             by_pattern,
-            key=lambda e: (
+            lambda e: (
                 slot.patterns.index(e.pattern),
                 e.kind != slot.kind,
-                e.id not in ctx.favorites,
+                fav(e),
                 loading_rank(e, ctx.equipment),
-                abs(e.difficulty - want),
-                e.name,
             ),
         )
     by_muscle = [e for e in ok if set(e.primary) & set(slot.muscles)]
     if by_muscle:
-        return min(
+        return pick(
             by_muscle,
-            key=lambda e: (
+            lambda e: (
                 e.kind != slot.kind,
                 -len(set(e.primary) & set(slot.muscles)),
-                e.id not in ctx.favorites,
+                fav(e),
                 loading_rank(e, ctx.equipment),
-                abs(e.difficulty - want),
-                e.name,
             ),
         )
     return None
 
 
 def build_session(
-    template: SessionTemplate, ctx: PlanContext, library: list[Exercise], deload: bool
+    template: SessionTemplate,
+    ctx: PlanContext,
+    library: list[Exercise],
+    deload: bool,
+    *,
+    rotation: int = 0,
 ) -> tuple[list[PlannedExercise], list[str]]:
     exercises: list[PlannedExercise] = []
     notes: list[str] = []
     used: set[str] = set()
     rir = RIR_BY_EXPERIENCE[ctx.experience]
-    for slot in template.slots:
-        ex = choose_exercise(slot, ctx, library, used)
+    slots = list(template.slots)
+    # More exercises than the template: extra accessories for the session's muscles.
+    if ctx.exercises_per_session and ctx.exercises_per_session > len(slots):
+        muscles = list(dict.fromkeys(m for sl in template.slots for m in sl.muscles))
+        for i in range(ctx.exercises_per_session - len(slots)):
+            m = muscles[i % len(muscles)] if muscles else None
+            if m:
+                slots.append(Slot(MUSCLE_PATTERNS[m], "accessory", (m,), 2))
+    favorite_budget = (
+        round(min(len(slots), ctx.exercises_per_session or len(slots)) * ctx.favorite_share / 100)
+        if ctx.favorite_share is not None
+        else None
+    )
+
+    for slot in slots:
+        if favorite_budget is None:  # the default: a favourite always wins its slot
+            ex = choose_exercise(slot, ctx, library, used)
+        else:
+            ex = choose_exercise(slot, ctx, library, used) if favorite_budget > 0 else None
+            if ex is not None and ex.id in ctx.favorites:
+                favorite_budget -= 1
+            else:  # this slot is for something else, which changes every few weeks
+                ex = choose_exercise(
+                    slot, ctx, library, used, favorites_first=False, rotation=rotation
+                )
         if ex is None:
-            notes.append(
-                f"No safe {slot.patterns[0].replace('_', ' ')} exercise at this gym; skipped."
-            )
+            if slot in template.slots:
+                notes.append(
+                    f"No safe {slot.patterns[0].replace('_', ' ')} exercise at this gym; skipped."
+                )
             continue
         used.add(ex.id)
         reps, rest = prescribe(slot.kind, template.style, ctx.goal)
@@ -308,6 +371,11 @@ def build_session(
                 rest_seconds=rest,
             )
         )
+    # Fewer exercises than the template: drop accessories from the end, then mains.
+    if ctx.exercises_per_session:
+        while len(exercises) > ctx.exercises_per_session:
+            accessories = [i for i, e in enumerate(exercises) if e.kind != "main"]
+            exercises.pop(accessories[-1] if accessories else -1)
     return exercises, notes
 
 
@@ -587,7 +655,9 @@ def plan_week(
         elif t is None:
             days.append(DayPlan(d, "rest"))
         else:
-            exercises, day_notes = build_session(t, ctx, library, deload)
+            exercises, day_notes = build_session(
+                t, ctx, library, deload, rotation=week_index // ROTATE_EVERY_WEEKS
+            )
             day = DayPlan(
                 d,
                 "planned",

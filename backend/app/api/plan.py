@@ -20,15 +20,19 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.auth.deps import CurrentUser, csrf_user, current_user, get_conn
 from app.catalog import MUSCLE_IDS
+from app.engine.alternatives import is_safe
 from app.engine.places import MAT, substitute_day
 from app.engine.planner import (
+    RIR_BY_EXPERIENCE,
     DayPlan,
     Override,
     PlanContext,
+    PlannedExercise,
     WeekPlan,
     hard_muscles,
     monday_of,
     plan_week,
+    prescribe,
     trim_to_minutes,
 )
 from app.engine.splits import (
@@ -38,7 +42,7 @@ from app.engine.splits import (
     recommend_split,
     template_from_muscles,
 )
-from app.library import load_library
+from app.library import builtin_library, load_library
 
 router = APIRouter(prefix="/plan", tags=["plan"])
 
@@ -127,6 +131,7 @@ class DayOut(BaseModel):
     moved: bool
     logged_sets: int = 0
     place: str | None = None  # e.g. "home (mat only)" when not at the active gym
+    edited: bool = False  # exercises swapped, removed or added for this day
 
 
 class WeekOut(BaseModel):
@@ -161,7 +166,8 @@ class TodayIn(BaseModel):
 
 async def _context(conn: asyncpg.Connection, user: CurrentUser) -> PlanContext:
     profile = await conn.fetchrow(
-        """SELECT experience, goal, training_days, session_minutes, injury_areas
+        """SELECT experience, goal, training_days, session_minutes, injury_areas,
+                  exercises_per_session, favorite_share
            FROM profiles WHERE user_id = $1""",
         user.id,
     )
@@ -182,6 +188,8 @@ async def _context(conn: asyncpg.Connection, user: CurrentUser) -> PlanContext:
         injured=frozenset(profile["injury_areas"]),
         favorites=frozenset(r["exercise_id"] for r in prefs if r["preference"] == "favorite"),
         hidden=frozenset(r["exercise_id"] for r in prefs if r["preference"] == "hidden"),
+        exercises_per_session=profile["exercises_per_session"],
+        favorite_share=profile["favorite_share"],
     )
 
 
@@ -284,7 +292,7 @@ async def _week(
         ctx = replace(ctx, injured=ctx.injured | extra_injured)
     split_id, custom, started_on = await _split(conn, user)
     cyc = _cycle(split_id, custom)
-    library = list(load_library().values())
+    library = list(builtin_library().values())  # your own exercises are never auto-planned
     start = monday_of(any_day)
     index = max(0, (start - monday_of(started_on)).days // 7)
 
@@ -338,7 +346,69 @@ async def _week(
         for d in week.days:
             if d.date in places and d.status == "planned":
                 d.place = places[d.date][0]
+    changes = await _exercise_changes(conn, user, start)
+    for d in week.days:
+        if d.date in changes and d.status == "planned":
+            apply_changes(d, changes[d.date], ctx)
     return week, _split_out(split_id, custom, ctx.training_days)
+
+
+# ---------------------------------------------------------------- editing one day
+
+
+async def _exercise_changes(
+    conn: asyncpg.Connection, user: CurrentUser, start: date
+) -> dict[date, list[dict]]:
+    rows = await conn.fetch(
+        """SELECT day, changes FROM day_exercise_changes
+           WHERE user_id = $1 AND day BETWEEN $2 AND $3""",
+        user.id,
+        start,
+        start + timedelta(days=6),
+    )
+    return {r["day"]: json.loads(r["changes"]) for r in rows}
+
+
+def _planned(ex_id: str, like: PlannedExercise | None, ctx: PlanContext) -> PlannedExercise:
+    """An exercise for today: a replacement keeps the sets, reps and rest it replaces;
+    an added one gets an accessory prescription for your goal."""
+    ex = load_library()[ex_id]
+    if like is not None:
+        return replace(
+            like, exercise_id=ex.id, name=ex.name, primary=ex.primary, secondary=ex.secondary
+        )
+    reps, rest = prescribe("accessory", None, ctx.goal)
+    return PlannedExercise(
+        exercise_id=ex.id,
+        name=ex.name,
+        kind="accessory",
+        primary=ex.primary,
+        secondary=ex.secondary,
+        sets=3,
+        reps=reps,
+        rir=RIR_BY_EXPERIENCE[ctx.experience],
+        rest_seconds=rest,
+    )
+
+
+def apply_changes(day: DayPlan, changes: list[dict], ctx: PlanContext) -> None:
+    """Replay a day's edits in order. Edits that no longer fit (the exercise left the
+    plan, or an exercise was deleted) are skipped rather than failing the day."""
+    lib = load_library()
+    for c in changes:
+        ids = [e.exercise_id for e in day.exercises]
+        target = c.get("exercise_id")
+        if c["op"] == "remove" and target in ids:
+            day.exercises.pop(ids.index(target))
+        elif c["op"] == "replace" and target in ids and c.get("with") in lib:
+            if c["with"] not in ids:
+                i = ids.index(target)
+                day.exercises[i] = _planned(c["with"], day.exercises[i], ctx)
+        elif c["op"] == "add" and target in lib and target not in ids:
+            day.exercises.append(_planned(target, None, ctx))
+        else:
+            continue
+        day.edited = True
 
 
 MAT_PLACE = "home (mat only)"
@@ -388,6 +458,7 @@ def _day_out(d: DayPlan) -> DayOut:
         swapped=d.swapped,
         moved=d.moved,
         place=d.place,
+        edited=d.edited,
     )
 
 
@@ -515,6 +586,7 @@ async def skip_day(
     conn: asyncpg.Connection = Depends(get_conn),
 ) -> WeekOut:
     await _check_training_day(conn, user, day, body.today)
+    await _clear_edits(conn, user, day)
     await conn.execute(
         """INSERT INTO day_overrides (user_id, day, action) VALUES ($1, $2, 'skip')
            ON CONFLICT (user_id, day) DO UPDATE SET action = 'skip', session_key = NULL,
@@ -539,6 +611,7 @@ async def swap_day(
         raise HTTPException(422, "Pick a session or some muscles")
     if body.session_key is not None and body.session_key not in keys:
         raise HTTPException(422, "That session isn't in your split")
+    await _clear_edits(conn, user, day)
     await conn.execute(
         """INSERT INTO day_overrides (user_id, day, action, session_key, muscles)
            VALUES ($1, $2, 'swap', $3, $4)
@@ -614,4 +687,139 @@ async def restore_day(
     conn: asyncpg.Connection = Depends(get_conn),
 ) -> Response:
     await conn.execute("DELETE FROM day_overrides WHERE user_id = $1 AND day = $2", user.id, day)
+    await _clear_edits(conn, user, day)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+async def _clear_edits(conn: asyncpg.Connection, user: CurrentUser, day: date) -> None:
+    """A different session for the day makes its exercise edits meaningless."""
+    await conn.execute(
+        "DELETE FROM day_exercise_changes WHERE user_id = $1 AND day = $2", user.id, day
+    )
+
+
+MAX_EXERCISES_PER_DAY = 12
+
+
+class ExerciseChangeIn(BaseModel):
+    today: date
+    op: Literal["replace", "remove", "add"]
+    exercise_id: str  # the one to replace or remove, or the one to add
+    with_id: str | None = None  # replace: the exercise you're doing instead
+
+    @model_validator(mode="after")
+    def _with(self) -> "ExerciseChangeIn":
+        if (self.op == "replace") != (self.with_id is not None):
+            raise ValueError("Replacing needs with_id; removing and adding don't")
+        return self
+
+
+@router.post("/days/{day}/exercises", response_model=DayOut)
+async def change_exercise(
+    day: date,
+    body: ExerciseChangeIn,
+    user: CurrentUser = Depends(csrf_user),
+    conn: asyncpg.Connection = Depends(get_conn),
+) -> DayOut:
+    """Edit one day's workout: do something else instead of an exercise, drop one, or
+    add one. Only today or later, and only on a day with a session."""
+    if day < body.today:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Past days can't be changed.")
+    week, _ = await _week(conn, user, day, body.today)
+    plan = next(d for d in week.days if d.date == day)
+    if plan.status != "planned":
+        raise HTTPException(status.HTTP_409_CONFLICT, "There's no workout planned that day.")
+    ids = [e.exercise_id for e in plan.exercises]
+    lib = load_library()
+    new = body.with_id if body.op == "replace" else body.exercise_id
+    if body.op in ("replace", "remove"):
+        if body.exercise_id not in ids:
+            raise HTTPException(422, "That exercise isn't in this workout")
+        logged = await conn.fetchval(
+            "SELECT count(*) FROM set_logs WHERE user_id = $1 AND day = $2 AND exercise_id = $3",
+            user.id,
+            day,
+            body.exercise_id,
+        )
+        if logged:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "You've logged sets for this one. Undo them first, or keep it and add another.",
+            )
+    if body.op in ("replace", "add"):
+        if new not in lib:
+            raise HTTPException(422, "Unknown exercise")
+        if new in ids:
+            raise HTTPException(422, "That's already in this workout")
+        ctx = await _context(conn, user)
+        if not is_safe(lib[new], ctx.injured):
+            raise HTTPException(422, "That one loads an area you marked as injured. Pick another.")
+        if body.op == "add" and len(ids) >= MAX_EXERCISES_PER_DAY:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                f"{MAX_EXERCISES_PER_DAY} exercises is plenty for one day.",
+            )
+    change = {"op": body.op, "exercise_id": body.exercise_id}
+    if body.op == "replace":
+        change["with"] = body.with_id
+    await conn.execute(
+        """INSERT INTO day_exercise_changes (user_id, day, changes) VALUES ($1, $2, $3::jsonb)
+           ON CONFLICT (user_id, day)
+           DO UPDATE SET changes = day_exercise_changes.changes || EXCLUDED.changes""",
+        user.id,
+        day,
+        json.dumps([change]),
+    )
+    return await get_today(today=day, minutes=None, user=user, conn=conn)
+
+
+@router.delete("/days/{day}/exercises", response_model=DayOut)
+async def reset_exercises(
+    day: date,
+    today: date,
+    user: CurrentUser = Depends(csrf_user),
+    conn: asyncpg.Connection = Depends(get_conn),
+) -> DayOut:
+    """Back to the planned exercises for that day."""
+    await _clear_edits(conn, user, day)
+    return await get_today(today=day, minutes=None, user=user, conn=conn)
+
+
+# ---------------------------------------------------------------- plan preferences
+
+
+class PlanPrefs(BaseModel):
+    exercises_per_session: int | None = Field(default=None, ge=3, le=10)
+    favorite_share: int | None = Field(default=None, ge=0, le=100)
+
+
+@router.get("/preferences", response_model=PlanPrefs)
+async def get_prefs(
+    user: CurrentUser = Depends(current_user), conn: asyncpg.Connection = Depends(get_conn)
+) -> PlanPrefs:
+    row = await conn.fetchrow(
+        "SELECT exercises_per_session, favorite_share FROM profiles WHERE user_id = $1", user.id
+    )
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Finish setup first")
+    return PlanPrefs(**dict(row))
+
+
+@router.put("/preferences", response_model=PlanPrefs)
+async def set_prefs(
+    body: PlanPrefs,
+    user: CurrentUser = Depends(csrf_user),
+    conn: asyncpg.Connection = Depends(get_conn),
+) -> PlanPrefs:
+    """How many exercises per session, and how much of each from favourites. Null =
+    let the planner decide."""
+    done = await conn.execute(
+        """UPDATE profiles SET exercises_per_session = $2, favorite_share = $3, updated_at = now()
+           WHERE user_id = $1""",
+        user.id,
+        body.exercises_per_session,
+        body.favorite_share,
+    )
+    if done == "UPDATE 0":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Finish setup first")
+    return body

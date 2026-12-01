@@ -2308,3 +2308,392 @@ figcaption {
 .demo-box b {
   color: var(--ivory);
 }
+
+/* Choosing an exercise: a sheet from the bottom of the screen. */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(10, 12, 28, 0.66);
+}
+
+.sheet {
+  width: min(560px, 100%);
+  max-height: 88dvh;
+  overflow-y: auto;
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.1rem 1.1rem calc(1.1rem + env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  background: var(--surface);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.sheet-head h2 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.pick-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.pick-list button {
+  width: 100%;
+  display: grid;
+  gap: 0.1rem;
+  text-align: left;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--ivory);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pick-list small {
+  color: var(--muted);
+}
+
+.own-form {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.own-form label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.logger-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.1rem;
+}
+
+.day-edits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+/* Time at the gym. */
+.gym-timer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.gym-timer.on {
+  border-color: var(--brass);
+  background: var(--brass-wash);
+}
+
+.gym-timer b {
+  color: var(--brass-bright);
+  font-weight: 650;
+}
+
+.gym-timer-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.gym-timer .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* "Done, log [5] min" */
+.log-minutes {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.log-minutes label {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.log-minutes input {
+  width: 3.6rem;
+  text-align: center;
+  padding: 0.45rem 0.3rem;
+}
+
+/* Plan preferences. */
+.plan-prefs {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.plan-prefs h2 {
+  margin: 0;
+}
+
+.pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.pref-block {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.plan-prefs .hint {
+  margin: 0;
+}
+
+.fav-group h3 {
+  margin: 1rem 0 0.4rem;
+  font-size: 1.1rem;
+}
+
+.add-own {
+  justify-self: start;
+}
+
+/* Exercise card: minimal. Last time, the sets, and two buttons. */
+.logger .last-time {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.logger-foot {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 0.15rem;
+}
+
+.foot-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ivory);
+  font: inherit;
+  font-size: 0.9rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.foot-btn:hover:not(:disabled) {
+  border-color: var(--brass);
+  color: var(--brass-bright);
+}
+
+.foot-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The workout list's heading, with Edit on the right. */
+.workout-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.4rem;
+}
+
+.workout-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.small-btn {
+  min-height: 36px;
+  padding: 0 1rem;
+  font-size: 0.92rem;
+}
+
+/* Editing the day's exercises. */
+.day-editor {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.day-editor > p {
+  margin: 0;
+}
+
+.edit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.edit-item {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.edit-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+
+.icon-btn {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.icon-btn:hover:not(:disabled) {
+  color: var(--ivory);
+  border-color: var(--ivory);
+}
+
+.alt-chips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  overflow-x: auto;
+  margin: 0 -0.9rem;
+  padding: 0 0.9rem 0.2rem;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.alt-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  flex: none;
+  padding: 0.42rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--ivory);
+  font: inherit;
+  font-size: 0.86rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip:hover:not(:disabled) {
+  border-color: var(--brass);
+}
+
+.chip.more {
+  background: transparent;
+  color: var(--brass-bright);
+}
+
+.edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+
+.edit-actions .primary {
+  margin-left: auto;
+}
+
+/* The picker's sections. */
+.pick-head {
+  margin: 0.3rem 0 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.pick-list button.best {
+  border-color: var(--brass);
+}
+
+/* How to do it, opened from today's workout. */
+.today-card {
+  display: grid;
+  gap: 0.45rem;
+  border-color: var(--brass);
+}
+
+.today-card h2,
+.today-card p {
+  margin: 0;
+}
+
+.today-target {
+  font-family: var(--display);
+  font-size: 1.35rem;
+  color: var(--brass-bright);
+}
+
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 0.3rem;
+  padding: 0 1.1rem;
+  border: 1px solid var(--brass);
+  border-radius: 999px;
+  color: var(--brass-bright);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.alt-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.use-btn {
+  min-height: 38px;
+  padding: 0 0.9rem;
+  font-size: 0.88rem;
+}

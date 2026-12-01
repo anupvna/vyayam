@@ -10,6 +10,10 @@ export function suggestions(isTrainingDay: boolean): string[] {
 /** A question about one exercise's target, used by the "Ask why" link on Today. */
 export const askWhy = (exerciseName: string): string => `Why is my target for ${exerciseName} what it is today?`;
 
+/** Opens the coach with a question about one exercise, ready to send or edit. */
+export const askAbout = (exerciseName: string): string =>
+  `Tell me about ${exerciseName}: why is today's target what it is, and how do I get the most out of it?`;
+
 // "Shorten today" is a view setting: it's kept for the day so Today opens shortened.
 const minutesKey = (day: string) => `vyayam:minutes:${day}`;
 

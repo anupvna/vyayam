@@ -41,6 +41,39 @@ async function quickLog(
   base.onChange();
 }
 
+/** "Done, log [5] min": the suggested minutes, which you can change before logging. */
+function LogMinutes({
+  suggested,
+  label,
+  busy,
+  onLog,
+}: {
+  suggested: number;
+  label: string;
+  busy: boolean;
+  onLog: (minutes: number) => void;
+}) {
+  const [value, setValue] = useState(String(suggested));
+  const minutes = Number(value);
+  const ok = Number.isFinite(minutes) && minutes > 0 && minutes <= 600;
+  return (
+    <div className="log-minutes">
+      <label>
+        <input
+          inputMode="numeric"
+          value={value}
+          aria-label="Minutes"
+          onChange={(e) => setValue(e.target.value.replace(/[^\d.]/g, ""))}
+        />
+        <span className="hint">min</span>
+      </label>
+      <button type="button" className="action" disabled={busy || !ok} onClick={() => onLog(Math.round(minutes * 10) / 10)}>
+        {label}
+      </button>
+    </div>
+  );
+}
+
 export function WarmupCard({ s, base }: { s: Suggestion; base: Base }) {
   const [busy, setBusy] = useState(false);
   return (
@@ -52,17 +85,15 @@ export function WarmupCard({ s, base }: { s: Suggestion; base: Base }) {
       {s.done ? (
         <span className="extra-done">✓ Done</span>
       ) : (
-        <button
-          type="button"
-          className="action"
-          disabled={busy}
-          onClick={async () => {
+        <LogMinutes
+          suggested={s.minutes}
+          label="Done, log it"
+          busy={busy}
+          onLog={async (m) => {
             setBusy(true);
-            await quickLog(base, s.activity, s.minutes, "warmup", "easy").finally(() => setBusy(false));
+            await quickLog(base, s.activity, m, "warmup", "easy").finally(() => setBusy(false));
           }}
-        >
-          Done, log {s.minutes} min
-        </button>
+        />
       )}
     </div>
   );
@@ -86,14 +117,12 @@ export function AfterWorkout({ t, base }: { t: ActivityToday; base: Base }) {
           {t.finisher.done ? (
             <span className="extra-done">✓ Done</span>
           ) : (
-            <button
-              type="button"
-              className="action"
-              disabled={busy}
-              onClick={() => t.finisher && log(t.finisher.activity, t.finisher.minutes, "finisher", "hard")}
-            >
-              Done, log it
-            </button>
+            <LogMinutes
+              suggested={t.finisher.minutes}
+              label="Done, log it"
+              busy={busy}
+              onLog={(m) => t.finisher && log(t.finisher.activity, m, "finisher", "hard")}
+            />
           )}
         </div>
       )}
@@ -118,9 +147,12 @@ export function AfterWorkout({ t, base }: { t: ActivityToday; base: Base }) {
           {stretchesDone ? (
             <span className="extra-done">✓ Stretched</span>
           ) : (
-            <button type="button" className="action" disabled={busy} onClick={() => log("stretching", t.cooldown_minutes, "cooldown", "easy")}>
-              Done, log stretches
-            </button>
+            <LogMinutes
+              suggested={t.cooldown_minutes}
+              label="Done, log stretches"
+              busy={busy}
+              onLog={(m) => log("stretching", m, "cooldown", "easy")}
+            />
           )}
         </details>
       )}

@@ -90,6 +90,28 @@ down to 2 sets and then removed. Main lifts are kept, and only lose sets if ther
 still no time. Session time is estimated as a 5-minute warm-up plus, per set,
 40 seconds of work and the prescribed rest.
 
+## Personal choices
+
+Two optional settings on the Plan screen change how sessions are built. Left alone, the
+plan is exactly what it was before they existed (a test checks this).
+
+- **Exercises per session (3 to 10).** Fewer drops accessories from the end, then main
+  lifts, so the heaviest work stays. More adds accessories for the session's muscles,
+  smaller ones with 2 sets. The session time limit still wins, and so do the weekly
+  volume and recovery rules.
+- **Favourites vs. something new.** A share of each session (for example 3 of 5) comes
+  from your favourites; the other slots deliberately pick something else. Those change
+  every 4 weeks (`ROTATE_EVERY_WEEKS`): long enough to progress on them, short enough
+  for variety. With "Always", a favourite wins any slot it fits, as before.
+
+New library exercises are added with `planned: false`: you can swap them in, favourite
+them, and the "something new" slots can pick them, but they never replace an exercise
+someone is already progressing on. A script comparing 2,916 default plans before and
+after the 14 new cable exercises found no differences.
+
+Your own exercises (added when something isn't in the library) are never planned on
+their own; they're for logging, swapping in and tracking.
+
 ## How it's tested
 
 `check_week()` encodes every rule above and returns any violations. Property-based

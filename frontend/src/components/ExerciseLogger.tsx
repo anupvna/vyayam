@@ -5,7 +5,6 @@ import { useState } from "react";
 import { Link } from "react-router";
 
 import { ApiError, QUEUED, api } from "../api";
-import { askWhy } from "../coach";
 import { offlineSet } from "../offline/queue";
 import {
   MAX_SETS,
@@ -15,10 +14,9 @@ import {
   lastLine,
   nextSetDefaults,
   parseSet,
-  targetLine,
   weightHint,
 } from "../logging";
-import { effortLabel, formatRest, formatSets } from "../plan";
+import { formatRest, formatSets } from "../plan";
 import type { LastSession, Load, LoggedSet, PlannedExercise, Target, UnitSystem } from "../types";
 
 type Props = {
@@ -31,6 +29,7 @@ type Props = {
   day: string;
   onLogged: (set: LoggedSet) => void;
   onDeleted: (id: string) => void;
+  onSwap?: () => void; // pick an alternative for today
 };
 
 // Today's set count for one exercise, if the user changed it. Kept on this device.
@@ -44,7 +43,18 @@ function savedSets(day: string, id: string): number | null {
   }
 }
 
-export function ExerciseLogger({ exercise: e, target, logged, load, last, units, day, onLogged, onDeleted }: Props) {
+export function ExerciseLogger({
+  exercise: e,
+  target,
+  logged,
+  load,
+  last,
+  units,
+  day,
+  onLogged,
+  onDeleted,
+  onSwap,
+}: Props) {
   const defaults = nextSetDefaults(target, logged, units, last);
   const [weight, setWeight] = useState(defaults.weight);
   const [reps, setReps] = useState(defaults.reps);
@@ -118,20 +128,13 @@ export function ExerciseLogger({ exercise: e, target, logged, load, last, units,
         </span>
         <span className="workout-sets">{done ? "✓" : `${logged.length}/${sets}`}</span>
         <span className="workout-meta">
-          {formatSets({ ...e, sets })}. {effortLabel(e.rir)}. Rest {formatRest(e.rest_seconds)}.
+          {formatSets({ ...e, sets })} · rest {formatRest(e.rest_seconds)}
         </span>
       </button>
 
       {open && (
         <div className="logger-body">
-          <p className="target">
-            <b>Target: {targetLine(target, units, load)}</b>
-            <small>{target.reason}</small>
-            {last && <small className="last-time">Last time, {lastLine(last, units)}</small>}
-            <Link className="link small ask" to={`/coach?ask=${encodeURIComponent(askWhy(e.name))}`}>
-              Ask the coach why
-            </Link>
-          </p>
+          {last && <p className="last-time">Last time · {lastLine(last, units)}</p>}
 
           {logged.length > 0 && (
             <ol className="sets">
@@ -196,9 +199,22 @@ export function ExerciseLogger({ exercise: e, target, logged, load, last, units,
               {error}
             </p>
           )}
-          <Link to={`/exercises/${e.exercise_id}`} className="link small">
-            How to do it, and alternatives
-          </Link>
+          <div className="logger-foot">
+            <Link to={`/exercises/${e.exercise_id}?day=${day}`} className="foot-btn">
+              How to do it
+            </Link>
+            {onSwap && (
+              <button
+                type="button"
+                className="foot-btn"
+                disabled={logged.length > 0}
+                title={logged.length > 0 ? "Undo the logged sets to swap this one" : undefined}
+                onClick={onSwap}
+              >
+                Pick alternative
+              </button>
+            )}
+          </div>
         </div>
       )}
     </li>

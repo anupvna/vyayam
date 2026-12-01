@@ -1,13 +1,16 @@
 // One exercise: muscle map, what you need, how to do it, mistakes, safety, and the
 // best alternatives for your gym and injuries. Favorite or hide it from here.
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { ApiError, QUEUED, api } from "../api";
 import { EquipmentArt } from "../components/EquipmentArt";
 import { MuscleMap } from "../components/MuscleMap";
+import { askAbout } from "../coach";
 import { artFor } from "../library";
-import type { Catalog, ExerciseDetail, Preference } from "../types";
+import { lastLine, targetLine } from "../logging";
+import { effortLabel, formatRest, formatSets } from "../plan";
+import type { Catalog, ExerciseDetail, Preference, Profile, TrainingToday } from "../types";
 
 export function ExercisePage() {
   const { id } = useParams();
@@ -16,6 +19,18 @@ export function ExercisePage() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  // Opened from today's workout: show today's target, and let alternatives be swapped in.
+  const [params] = useSearchParams();
+  const day = params.get("day");
+  const [today, setToday] = useState<{ training: TrainingToday; units: Profile["unit_system"] } | null>(null);
+
+  useEffect(() => {
+    if (!day) return;
+    Promise.all([api<TrainingToday>(`/training/today?today=${day}`), api<Profile>("/profile")])
+      .then(([training, profile]) => setToday({ training, units: profile.unit_system }))
+      .catch(() => setToday(null));
+  }, [day, id]);
 
   useEffect(() => {
     setEx(null);
@@ -49,6 +64,38 @@ export function ExercisePage() {
     }
   }
 
+  const mine = today?.training.exercises.find((x) => x.exercise_id === id);
+  const planned = today?.training.day.exercises.find((x) => x.exercise_id === id);
+  const canSwap = !!mine && mine.logged.length === 0;
+
+  async function useToday(withId: string) {
+    if (!day) return;
+    setSaving(true);
+    try {
+      await api(`/plan/days/${day}/exercises`, {
+        method: "POST",
+        body: { today: day, op: "replace", exercise_id: id, with_id: withId },
+      });
+      navigate("/", { replace: true });
+    } catch (err) {
+      setNote(err instanceof ApiError ? err.message : "Couldn't swap it. Try again.");
+      setSaving(false);
+    }
+  }
+
+  async function deleteOwn() {
+    if (!ex || !window.confirm(`Delete ${ex.name}?`)) return;
+    setSaving(true);
+    try {
+      await api(`/exercises/custom/${ex.id}`, { method: "DELETE" });
+      navigate("/library", { replace: true });
+    } catch (err) {
+      setNote(err instanceof ApiError ? err.message : "Couldn't delete it. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <main className="page detail">
       <header className="wizard-top">
@@ -65,6 +112,21 @@ export function ExercisePage() {
           {ex.unilateral && ", one side at a time"}
         </p>
       </div>
+
+      {mine && planned && today && (
+        <section className="card today-card">
+          <h2>Today</h2>
+          <p className="today-target">{targetLine(mine.target, today.units, mine.load)}</p>
+          <p className="muted small">
+            {formatSets(planned)} · {effortLabel(planned.rir)} · rest {formatRest(planned.rest_seconds)}
+          </p>
+          <p>{mine.target.reason}</p>
+          {mine.last && <p className="muted small">Last time · {lastLine(mine.last, today.units)}</p>}
+          <Link className="secondary button-link" to={`/coach?ask=${encodeURIComponent(askAbout(ex.name))}`}>
+            Ask the coach about this exercise
+          </Link>
+        </section>
+      )}
 
       <div className="actions">
         <button
@@ -86,6 +148,19 @@ export function ExercisePage() {
           {ex.preference === "hidden" ? "Show in plans again" : "Never suggest this"}
         </button>
       </div>
+
+      {ex.custom && (
+        <div className="advice-block">
+          <p>
+            You added this one. Plans don't pick it on their own: on the Today screen, use Pick alternative, or Edit and then
+            Add an exercise.
+          </p>
+          <button type="button" className="link danger" disabled={saving} onClick={deleteOwn}>
+            Delete it
+          </button>
+          {note && <p className="muted small">{note}</p>}
+        </div>
+      )}
 
       {(!ex.safe || !ex.available) && (
         <ul className="advice">
@@ -160,14 +235,17 @@ export function ExercisePage() {
 
       <section className="stack-tight">
         <h2>Alternatives</h2>
-        <p className="muted small">Same movement and muscles, using what your gym has.</p>
+        <p className="muted small">
+          Same movement and muscles, using what your gym has.{canSwap && " Tap Use today to swap it into today's workout."}
+        </p>
+        {note && canSwap && <p className="error small">{note}</p>}
         {ex.alternatives.length === 0 ? (
           <p className="muted">No alternatives at your current gym. Add equipment in the Gym tab.</p>
         ) : (
           <ul className="ex-list">
             {ex.alternatives.map((a) => (
-              <li key={a.id}>
-                <Link to={`/exercises/${a.id}`} className="ex-row">
+              <li key={a.id} className={canSwap ? "alt-row" : undefined}>
+                <Link to={`/exercises/${a.id}${day ? `?day=${day}` : ""}`} className="ex-row">
                   <span className="ex-art">
                     <EquipmentArt id={artFor(a)} size={36} />
                   </span>
@@ -179,6 +257,11 @@ export function ExercisePage() {
                     <small>{a.primary.map(muscle).join(", ")}</small>
                   </span>
                 </Link>
+                {canSwap && !today?.training.day.exercises.some((x) => x.exercise_id === a.id) && (
+                  <button type="button" className="secondary use-btn" disabled={saving} onClick={() => useToday(a.id)}>
+                    Use today
+                  </button>
+                )}
               </li>
             ))}
           </ul>

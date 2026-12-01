@@ -41,7 +41,10 @@ async def test_detail_has_cues_and_alternatives(make_user: UserFactory) -> None:
     await _setup(me, ["barbell", "squat_rack", "leg_press", "smith_machine", "hack_squat"])
     body = (await me.get("/api/exercises/back_squat")).json()
     assert body["setup"] and body["mistakes"] and body["safety"]
-    assert [a["id"] for a in body["alternatives"]] == ["leg_press", "smith_squat", "hack_squat"]
+    # Same movement first, best match first; then other exercises for the same muscles.
+    ids = [a["id"] for a in body["alternatives"]]
+    assert ids[:3] == ["leg_press", "smith_squat", "hack_squat"]
+    assert len(ids) <= 8
 
 
 async def test_injuries_mark_exercises_unsafe_and_filter_alternatives(

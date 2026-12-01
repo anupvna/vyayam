@@ -130,6 +130,22 @@ describe("applyPending", () => {
     expect(out.stop).toBe(true);
   });
 
+  it("shows a gym check-in or check-out that's waiting to sync", () => {
+    const visits = "/training/visits/2026-11-16";
+    expect(isQueueable("PUT", visits)).toBe(true);
+    const start = "2026-11-16T23:00:00.000Z";
+    const inOnly = applyPending(path, today, [item(1, "PUT", visits, { started_at: start, ended_at: null })]);
+    expect(inOnly.visit).toEqual({ started_at: start, ended_at: null, minutes: null });
+    const out = applyPending(path, today, [
+      item(1, "PUT", visits, { started_at: start, ended_at: null }),
+      item(2, "PUT", visits, { started_at: start, ended_at: "2026-11-17T00:16:00.000Z" }),
+    ]);
+    expect(out.visit?.minutes).toBe(76);
+    expect(applyPending(path, { ...today, visit: inOnly.visit }, [item(3, "DELETE", visits)]).visit).toBeNull();
+    // Another day's visit doesn't show here.
+    expect(applyPending(path, today, [item(1, "PUT", "/training/visits/2026-11-17", { started_at: start })]).visit).toBeUndefined();
+  });
+
   it("leaves other screens alone", () => {
     const data = { weights: [] };
     expect(applyPending("/body/summary?today=2026-11-16", data, [item(1, "POST", "/logs", set("a"))])).toBe(data);

@@ -11,6 +11,7 @@ for Vyayam.
 """
 
 import json
+from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -42,6 +43,10 @@ class Exercise(BaseModel):
     mistakes: tuple[str, ...] = Field(min_length=1)
     safety: str
     source: str | None
+    # False: in the library to choose yourself (swap in, favourite, or the rotating
+    # "something new" slots), but not picked by default. New additions start this way so
+    # an update never changes the exercises someone is already progressing on.
+    planned: bool = True
 
     @field_validator("pattern")
     @classmethod
@@ -82,11 +87,69 @@ class Exercise(BaseModel):
 
 
 @lru_cache
-def load_library() -> dict[str, Exercise]:
-    """All exercises by id. Cached: the file is read once per process."""
+def builtin_library() -> dict[str, Exercise]:
+    """The shipped exercises by id. Cached: the file is read once per process."""
     raw = json.loads(DATA_FILE.read_text(encoding="utf-8"))
     exercises = [Exercise.model_validate(item) for item in raw]
     by_id = {e.id: e for e in exercises}
     if len(by_id) != len(exercises):
         raise ValueError("duplicate exercise ids in exercises.json")
     return by_id
+
+
+# The signed-in user's own exercises, set once per request when the user is looked up
+# (app.auth.deps.current_user). A context variable is per request, so users never see
+# each other's. Everything that names, logs or charts an exercise reads
+# load_library(), so custom exercises work everywhere without passing them around.
+_custom: ContextVar[dict[str, Exercise] | None] = ContextVar("custom_exercises", default=None)
+
+
+def use_custom_exercises(exercises: dict[str, Exercise]) -> None:
+    _custom.set(exercises or None)
+
+
+def load_library() -> dict[str, Exercise]:
+    """Every exercise this request may use: the library plus the user's own."""
+    extra = _custom.get()
+    return {**builtin_library(), **extra} if extra else builtin_library()
+
+
+def is_custom(exercise_id: str) -> bool:
+    return exercise_id.startswith("c_")
+
+
+# How a custom exercise is loaded, as equipment the progression maths understands.
+CUSTOM_EQUIPMENT: dict[str, tuple[tuple[str, ...], ...]] = {
+    "barbell": (("barbell",),),
+    "dumbbell": (("dumbbells",),),
+    "machine": (("leg_press",),),  # any machine: increments follow upper/lower body
+    "cable": (("cable_station",),),
+    "bodyweight": ((),),
+    "other": ((),),
+}
+
+
+def custom_exercise(id: str, name: str, muscle: str, equipment: str) -> Exercise:
+    """Turn a user's own exercise into a library entry. The pattern comes from the
+    muscle, so alternatives, volume counts and plate increments work as usual."""
+    from app.engine.splits import MUSCLE_PATTERNS  # avoid an import cycle
+
+    return Exercise(
+        id=id,
+        name=name,
+        pattern=MUSCLE_PATTERNS[muscle][0],
+        kind="accessory",
+        primary=(muscle,),
+        secondary=(),
+        equipment=CUSTOM_EQUIPMENT[equipment],
+        difficulty=2,
+        unilateral=False,
+        loads=(),
+        setup=("Your own exercise: set up the way you normally do.",),
+        execution=("Control the weight both ways, through a range that feels good.",),
+        breathing="Breathe out as you push or pull, in as you return.",
+        mistakes=("Rushing the reps.",),
+        safety="Stop if anything hurts sharply.",
+        source=None,
+        planned=False,
+    )

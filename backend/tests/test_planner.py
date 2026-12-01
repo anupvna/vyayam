@@ -140,6 +140,58 @@ def test_favorites_are_picked_when_they_fit_the_slot() -> None:
     assert "incline_dumbbell_press" in [e.exercise_id for e in push.exercises]
 
 
+def test_exercises_per_session_fewer_keeps_main_lifts() -> None:
+    default = planned(week(ctx(), "full_body"))[0]
+    short = planned(week(ctx(exercises_per_session=3), "full_body"))[0]
+    assert len(short.exercises) == 3 < len(default.exercises)
+    mains = [e.exercise_id for e in default.exercises if e.kind == "main"]
+    assert [e.exercise_id for e in short.exercises][: len(mains)] == mains[:3]
+
+
+def test_exercises_per_session_more_adds_accessories_when_time_allows() -> None:
+    default = planned(week(ctx(session_minutes=120), "upper_lower"))[0]
+    more = planned(week(ctx(session_minutes=120, exercises_per_session=9), "upper_lower"))[0]
+    assert len(more.exercises) > len(default.exercises)
+    assert len({e.exercise_id for e in more.exercises}) == len(more.exercises)  # no repeats
+    # The time limit still wins.
+    tight = planned(week(ctx(session_minutes=30, exercises_per_session=10), "upper_lower"))[0]
+    assert estimate_minutes(tight.exercises) <= 30
+
+
+def test_favorite_share_mixes_favourites_and_others() -> None:
+    # Favourites that fit an upper-body day.
+    favs = frozenset(
+        {"dumbbell_bench_press", "lat_pulldown", "cable_lateral_raise", "hammer_curl"}
+    ) & set(LIB)
+    assert len(favs) >= 3
+    always = planned(week(ctx(favorites=favs), "upper_lower"))[0]
+    some = planned(week(ctx(favorites=favs, favorite_share=0), "upper_lower"))[0]
+    assert {e.exercise_id for e in always.exercises} & favs
+    assert not {e.exercise_id for e in some.exercises} & favs  # 0%: none of them
+
+
+def test_other_exercises_rotate_every_four_weeks() -> None:
+    c = ctx(favorite_share=50)
+
+    def sessions(i: int) -> dict[str, list[str]]:
+        w = week(c, "upper_lower", week_index=i)
+        return {d.session_key: [e.exercise_id for e in d.exercises] for d in planned(w)}
+
+    w0, w1, w3, w4 = sessions(0), sessions(1), sessions(3), sessions(4)
+    shared = w0.keys() & w1.keys() & w3.keys() & w4.keys()
+    assert shared
+    for k in shared:  # stable within a 4-week block, so you can progress
+        assert w0[k] == w1[k] == w3[k]
+    assert any(w4[k] != w0[k] for k in shared)  # then something changes
+
+
+def test_default_plan_is_unchanged_without_preferences() -> None:
+    a = week(ctx(), "full_body", week_index=4)
+    b = week(ctx(), "full_body", week_index=0)
+    first = [[e.exercise_id for e in d.exercises] for d in planned(a)]
+    assert first == [[e.exercise_id for e in d.exercises] for d in planned(b)]
+
+
 def test_hidden_exercises_are_never_planned() -> None:
     c = ctx(hidden=frozenset({"barbell_bench_press", "bench_press", "dumbbell_bench_press"}))
     w = week(c, "full_body")
@@ -285,6 +337,8 @@ def scenarios(draw):
         injured=draw(st.frozensets(st.sampled_from(sorted(BODY_PART_IDS)), max_size=3)),
         favorites=draw(st.frozensets(st.sampled_from(sorted(LIB)), max_size=6)),
         hidden=draw(st.frozensets(st.sampled_from(sorted(LIB)), max_size=8)),
+        exercises_per_session=draw(st.one_of(st.none(), st.integers(3, 10))),
+        favorite_share=draw(st.one_of(st.none(), st.integers(0, 100))),
     )
     if draw(st.booleans()):
         cyc = cycle(draw(st.sampled_from(SPLIT_IDS)))

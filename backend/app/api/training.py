@@ -11,16 +11,17 @@ Order of decisions for today's workout:
 """
 
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from uuid import UUID
 
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.api.plan import DayOut, _day_out, _week
 from app.auth.deps import CurrentUser, csrf_user, current_user, get_conn
-from app.catalog import BODY_PART_IDS
+from app.catalog import BODY_PART_IDS, EQUIPMENT_IDS
+from app.engine.alternatives import is_available
 from app.engine.planner import LIGHT_MAX_SETS, LIGHT_RIR, trim_to_minutes
 from app.engine.progression import (
     LoggedSet,
@@ -316,6 +317,28 @@ class TodayExercise(BaseModel):
     last: LastSession | None  # the previous session of this exercise, set by set
 
 
+class VisitIn(BaseModel):
+    """Time at the gym. Times come from the phone, so a tap made offline keeps the
+    moment it was made when it syncs later."""
+
+    started_at: datetime
+    ended_at: datetime | None = None
+
+    @model_validator(mode="after")
+    def _order(self) -> "VisitIn":
+        if self.started_at.tzinfo is None or (self.ended_at and self.ended_at.tzinfo is None):
+            raise ValueError("times need a time zone")
+        if self.ended_at is not None and not (
+            self.started_at < self.ended_at <= self.started_at + timedelta(hours=8)
+        ):
+            raise ValueError("A visit ends after it starts, within 8 hours")
+        return self
+
+
+class VisitOut(VisitIn):
+    minutes: int | None  # once checked out
+
+
 class TodayOut(BaseModel):
     day: DayOut
     stop: bool
@@ -323,6 +346,7 @@ class TodayOut(BaseModel):
     deload: bool
     readiness: AssessmentOut | None
     exercises: list[TodayExercise]
+    visit: VisitOut | None = None  # checked in at the gym today
 
 
 async def _history(
@@ -396,7 +420,9 @@ async def training_today(
     exercises = []
     for e in day.exercises:
         history = await _history(conn, user, e.exercise_id, today)
-        load = load_type(library[e.exercise_id], equipment)
+        ex = library[e.exercise_id]
+        # Something you swapped in or added yourself: you clearly have the gear for it.
+        load = load_type(ex, equipment if is_available(ex, equipment) else EQUIPMENT_IDS)
         t = next_target(
             history,
             e.reps,
@@ -432,7 +458,63 @@ async def training_today(
         deload=week.deload,
         readiness=_assessment_out(a, sore) if a else None,
         exercises=exercises,
+        visit=await _visit(conn, user, today),
     )
+
+
+# ---------------------------------------------------------------- time at the gym
+
+
+def _visit_out(row: asyncpg.Record) -> VisitOut:
+    end = row["ended_at"]
+    return VisitOut(
+        started_at=row["started_at"],
+        ended_at=end,
+        minutes=round((end - row["started_at"]).total_seconds() / 60) if end else None,
+    )
+
+
+async def _visit(conn: asyncpg.Connection, user: CurrentUser, day: date) -> VisitOut | None:
+    row = await conn.fetchrow(
+        "SELECT started_at, ended_at FROM gym_visits WHERE user_id = $1 AND day = $2",
+        user.id,
+        day,
+    )
+    return _visit_out(row) if row else None
+
+
+@router.put("/training/visits/{day}", response_model=VisitOut)
+async def save_visit(
+    day: date,
+    body: VisitIn,
+    user: CurrentUser = Depends(csrf_user),
+    conn: asyncpg.Connection = Depends(get_conn),
+) -> VisitOut:
+    """Check in (started_at) and out (ended_at) at the gym. Saving again replaces the
+    day's visit, so a resend or an offline replay is harmless."""
+    if abs((body.started_at.date() - day).days) > 1:  # time zones: allow a day either way
+        raise HTTPException(422, "That time isn't on this day")
+    row = await conn.fetchrow(
+        """INSERT INTO gym_visits (user_id, day, started_at, ended_at) VALUES ($1, $2, $3, $4)
+           ON CONFLICT (user_id, day) DO UPDATE
+           SET started_at = EXCLUDED.started_at, ended_at = EXCLUDED.ended_at
+           RETURNING started_at, ended_at""",
+        user.id,
+        day,
+        body.started_at,
+        body.ended_at,
+    )
+    return _visit_out(row)
+
+
+@router.delete("/training/visits/{day}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_visit(
+    day: date,
+    user: CurrentUser = Depends(csrf_user),
+    conn: asyncpg.Connection = Depends(get_conn),
+) -> Response:
+    await conn.execute("DELETE FROM gym_visits WHERE user_id = $1 AND day = $2", user.id, day)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 # ---------------------------------------------------------------- history (for charts)

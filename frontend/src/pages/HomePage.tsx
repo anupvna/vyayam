@@ -9,6 +9,9 @@ import { savedMinutes, saveMinutes } from "../coach";
 import { CheckInCard } from "../components/CheckInCard";
 import { EquipmentArt } from "../components/EquipmentArt";
 import { ExerciseLogger } from "../components/ExerciseLogger";
+import { DayEditor } from "../components/DayEditor";
+import { ExercisePicker } from "../components/ExercisePicker";
+import { GymTimer } from "../components/GymTimer";
 import { RestTimer } from "../components/RestTimer";
 import { ActivityCard, AfterWorkout, WarmupCard } from "../components/TodayExtras";
 import { TabBar } from "../components/TabBar";
@@ -62,6 +65,9 @@ export function HomePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [extras, setExtras] = useState<ActivityToday | null>(null);
+  // Swapping one exercise for another (its id), or adding one ("add"), for today.
+  const [picking, setPicking] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false); // editing the day's exercise list
 
   const loadExtras = useCallback(async () => {
     try {
@@ -350,7 +356,31 @@ export function HomePage() {
                     {n}
                   </p>
                 ))}
+                <GymTimer day={today} visit={training.visit ?? null} onChange={(v) => setTraining({ ...training, visit: v })} />
                 {extras?.warmup && <WarmupCard s={extras.warmup} base={extraBase} />}
+                <div className="workout-head">
+                  <h2>
+                    Exercises
+                    {day.edited && <small className="changed">Edited</small>}
+                  </h2>
+                  {!editing && (
+                    <button type="button" className="secondary small-btn" onClick={() => setEditing(true)}>
+                      Edit
+                    </button>
+                  )}
+                </div>
+                {editing ? (
+                  <DayEditor
+                    day={today}
+                    catalog={catalog}
+                    exercises={day.exercises}
+                    focus={day.focus}
+                    loggedIds={training.exercises.filter((x) => x.logged.length > 0).map((x) => x.exercise_id)}
+                    edited={!!day.edited}
+                    onChanged={refresh}
+                    onDone={() => setEditing(false)}
+                  />
+                ) : (
                 <ol className="workout">
                   {day.exercises.map((e) => {
                     const t = training.exercises.find((x) => x.exercise_id === e.exercise_id);
@@ -366,10 +396,12 @@ export function HomePage() {
                         day={today}
                         onLogged={(s) => onLogged(e.exercise_id, s)}
                         onDeleted={(id) => onDeleted(e.exercise_id, id)}
+                        onSwap={() => setPicking(e.exercise_id)}
                       />
                     ) : null;
                   })}
                 </ol>
+                )}
                 {extras && <AfterWorkout t={extras} base={extraBase} />}
                 {setsDone === 0 && (
                   <div className="actions">
@@ -540,6 +572,23 @@ export function HomePage() {
             </div>
           )}
         </section>
+        {picking && planned && (
+          <ExercisePicker
+            title={picking === "add" ? "Add an exercise" : `Instead of ${day.exercises.find((x) => x.exercise_id === picking)?.name ?? "this"}`}
+            catalog={catalog}
+            exclude={day.exercises.map((x) => x.exercise_id)}
+            like={picking === "add" ? undefined : picking}
+            muscles={picking === "add" ? day.focus : (day.exercises.find((x) => x.exercise_id === picking)?.primary ?? [])}
+            onClose={() => setPicking(null)}
+            onPick={async (id) => {
+              const change =
+                picking === "add" ? { op: "add" as const, exercise_id: id } : { op: "replace" as const, exercise_id: picking, with_id: id };
+              await api(`/plan/days/${today}/exercises`, { method: "POST", body: { today, ...change } });
+              setPicking(null);
+              await refresh();
+            }}
+          />
+        )}
       </main>
       {toast && (
         <div className="toast" role="status">

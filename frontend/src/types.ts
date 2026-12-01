@@ -116,6 +116,7 @@ export type ExerciseSummary = {
   available: boolean;
   safe: boolean;
   preference: Preference;
+  custom?: boolean; // one you added yourself
 };
 
 export type ExerciseDetail = ExerciseSummary & {
@@ -154,6 +155,7 @@ export type PlanDay = {
   moved: boolean;
   logged_sets?: number;
   place?: string | null; // e.g. "home (mat only)" when not at the usual gym
+  edited?: boolean; // exercises swapped, removed or added for this day
 };
 
 export type SplitSession = { key: string; name: string; focus: string[] };
@@ -219,6 +221,7 @@ export type TrainingToday = {
     load?: Load; // how it's loaded with today's gear (null: bodyweight or bands)
     last?: LastSession | null; // the previous session of this exercise, set by set
   }[];
+  visit?: Visit | null; // checked in at the gym today
 };
 
 export type Load = "barbell_lower" | "barbell_upper" | "dumbbell" | "machine_lower" | "machine_upper" | null;
@@ -291,3 +294,7 @@ export type CoachMessage = {
   source: "groq" | "gemini" | "engine" | "safety" | null;
   created_at: string;
 };
+
+export type Visit = { started_at: string; ended_at: string | null; minutes: number | null };
+export type PlanPrefs = { exercises_per_session: number | null; favorite_share: number | null };
+export type CustomEquipment = "barbell" | "dumbbell" | "machine" | "cable" | "bodyweight" | "other";

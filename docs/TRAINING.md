@@ -61,6 +61,38 @@ kg at full precision, so 135 lb always comes back as 135 lb. Light days use abou
 - Reps in reserve isn't asked after each set any more (testers found it confusing). The
   plan still says how hard to push ("stop 2 reps before failure").
 
+## Changing today's workout
+
+- **Each exercise card** stays minimal: sets × reps and rest, last time, the set entry,
+  and two buttons: **How to do it** and **Pick alternative**. The weight and reps boxes
+  start at today's target.
+- **How to do it**, opened from today, starts with a Today card: the target and why,
+  how hard to push, last time, and **Ask the coach about this exercise**. Every
+  alternative (up to 8, same movement first) has **Use today** to swap it in.
+- **Pick alternative** swaps an exercise for another one (or one of your own) for that
+  day: best matches first, then search everything. The replacement keeps the planned
+  sets, reps and rest, and gets its own target from its own history.
+- **Edit** (above the list) edits the whole day in one place: each exercise shows its
+  alternatives as a row to tap, plus remove; then **Add an exercise** (an accessory
+  prescription for your goal, 12 at most per day) and **Back to the plan**.
+- Exercises with sets already logged can't be swapped or removed (undo the sets first),
+  exercises that load an area you marked as injured can't be swapped in, and past days
+  can't be changed. Skipping or swapping the whole session clears that day's edits.
+- **Your own exercises:** a name, the main muscle and what it's done with (cable,
+  machine, dumbbells, barbell, bodyweight, other). That sets the weight label and the
+  plate increments. They're private to you and can be deleted until you've logged them.
+
+## Time at the gym
+
+Check in when you arrive and check out when you leave; Today shows the time so far, then
+the total. Times come from the phone, so a tap made with no signal keeps its moment and
+syncs later. A visit is at most 8 hours (a forgotten check-out is capped there).
+
+## Cardio minutes
+
+The warm-up, finisher and cool-down suggest a number of minutes; change it before
+logging if you did more or less.
+
 ## e1RM and PRs
 
 Estimated one-rep max uses the Epley formula: `weight × (1 + reps / 30)`, used only

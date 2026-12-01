@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate } from "react-router";
 
 import { ApiError, api } from "../api";
+import { PlanPrefsCard } from "../components/PlanPrefsCard";
 import { TabBar } from "../components/TabBar";
 import { WorkoutList } from "../components/WorkoutList";
 import { WEEKDAY_FULL, localISO, parseISO } from "../plan";
@@ -97,7 +98,9 @@ export function PlanPage() {
                   <span className="day-title">
                     {d.status === "rest" ? "Rest" : d.status === "skipped" ? "Skipped" : d.session_name}
                     {d.status === "planned" && <small>{d.minutes} min</small>}
-                    {(d.swapped || d.moved) && <small className="changed">{d.swapped ? "Swapped" : "Moved"}</small>}
+                    {(d.swapped || d.moved || d.edited) && (
+                      <small className="changed">{d.swapped ? "Swapped" : d.moved ? "Moved" : "Edited"}</small>
+                    )}
                   </span>
                 </button>
                 {isOpen && d.status === "planned" && (
@@ -126,6 +129,7 @@ export function PlanPage() {
             );
           })}
         </ul>
+        <PlanPrefsCard onSaved={load} />
       </main>
       <TabBar />
     </>

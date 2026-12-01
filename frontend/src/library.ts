@@ -30,3 +30,42 @@ export function sortExercises(items: ExerciseSummary[]): ExerciseSummary[] {
       a.name.localeCompare(b.name),
   );
 }
+
+/** Favourites (or any list) grouped by main muscle, in the catalog's muscle order. */
+export function groupByMuscle(
+  items: ExerciseSummary[],
+  muscleOrder: string[],
+): { muscle: string; items: ExerciseSummary[] }[] {
+  const groups = new Map<string, ExerciseSummary[]>();
+  for (const e of items) {
+    const m = e.primary[0] ?? "other";
+    groups.set(m, [...(groups.get(m) ?? []), e]);
+  }
+  const rank = (m: string) => (muscleOrder.includes(m) ? muscleOrder.indexOf(m) : muscleOrder.length);
+  return [...groups.entries()].sort(([a], [b]) => rank(a) - rank(b)).map(([muscle, items]) => ({ muscle, items }));
+}
+
+/** Exercises to offer when swapping or adding: not already in the workout, not hidden,
+ * matching the search. Same movement first (when swapping), then same muscle, then
+ * favourites, your own, and what your gym has. */
+export function pickerList(
+  items: ExerciseSummary[],
+  opts: { query: string; exclude: string[]; muscles: string[]; like?: string },
+): ExerciseSummary[] {
+  const q = opts.query.trim().toLowerCase();
+  const near = (e: ExerciseSummary) => e.primary.some((m) => opts.muscles.includes(m));
+  const pattern = items.find((e) => e.id === opts.like)?.pattern;
+  const same = (e: ExerciseSummary) => !!pattern && e.pattern === pattern;
+  return items
+    .filter((e) => !opts.exclude.includes(e.id) && e.preference !== "hidden")
+    .filter((e) => (q ? e.name.toLowerCase().includes(q) : opts.muscles.length === 0 || near(e) || same(e)))
+    .sort(
+      (a, b) =>
+        Number(same(b)) - Number(same(a)) ||
+        Number(near(b)) - Number(near(a)) ||
+        Number(b.preference === "favorite") - Number(a.preference === "favorite") ||
+        Number(b.custom ?? false) - Number(a.custom ?? false) ||
+        Number(b.available) - Number(a.available) ||
+        a.name.localeCompare(b.name),
+    );
+}

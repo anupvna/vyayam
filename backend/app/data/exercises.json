@@ -1700,7 +1700,7 @@
  },
  {
   "id": "seated_cable_row",
-  "name": "Seated cable row",
+  "name": "Seated cable row (low row)",
   "pattern": "horizontal_pull",
   "kind": "accessory",
   "primary": [
@@ -3467,5 +3467,531 @@
   ],
   "safety": "Light and slow: these small muscles tire quickly.",
   "source": null
+ },
+ {
+  "id": "cable_rear_delt_fly",
+  "name": "Cable rear delt fly",
+  "pattern": "rear_delt_fly",
+  "kind": "accessory",
+  "primary": [
+   "rear_delts"
+  ],
+  "secondary": [
+   "upper_back"
+  ],
+  "equipment": [
+   [
+    "cable_station"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": false,
+  "loads": [
+   "shoulder"
+  ],
+  "setup": [
+   "Set both pulleys at shoulder height. Cross the cables: left hand holds the right handle, right hand the left.",
+   "Step back until the arms are straight in front of you, a slight bend in the elbows."
+  ],
+  "execution": [
+   "Sweep the arms out and back in a wide arc until they're in line with your body.",
+   "Pause, then let them come back across slowly."
+  ],
+  "breathing": "Breathe out as you open the arms, in as they return.",
+  "mistakes": [
+   "Squeezing the shoulder blades hard together, which turns it into a back exercise.",
+   "Bending the elbows more as the set gets hard."
+  ],
+  "safety": "Use a light weight: the rear delts are small and the shoulder joint does the moving.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "single_arm_cable_row",
+  "name": "Single-arm cable row",
+  "pattern": "horizontal_pull",
+  "kind": "accessory",
+  "primary": [
+   "upper_back",
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "rear_delts"
+  ],
+  "equipment": [
+   [
+    "cable_station"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": true,
+  "loads": [
+   "lower_back",
+   "elbow"
+  ],
+  "setup": [
+   "Set a handle at about chest height. Stand side-on in a split stance and hold it with one hand, arm straight."
+  ],
+  "execution": [
+   "Pull the elbow back past your ribs, keeping it close to your side.",
+   "Let the arm stretch forward slowly, letting the shoulder blade move forward too."
+  ],
+  "breathing": "Breathe out as you pull, in as the arm returns.",
+  "mistakes": [
+   "Twisting the whole body to move the weight.",
+   "Pulling with the hand instead of driving the elbow back."
+  ],
+  "safety": "Stand tall and keep the torso still; go lighter if your lower back takes over.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "low_to_high_cable_fly",
+  "name": "Low-to-high cable fly",
+  "pattern": "chest_fly",
+  "kind": "accessory",
+  "primary": [
+   "chest"
+  ],
+  "secondary": [
+   "front_delts"
+  ],
+  "equipment": [
+   [
+    "cable_station"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": false,
+  "loads": [
+   "shoulder"
+  ],
+  "setup": [
+   "Set both pulleys at the lowest position. Step forward so the cables are under tension, palms facing forward."
+  ],
+  "execution": [
+   "With a slight bend in the elbows, sweep the hands up and together to about chin height.",
+   "Lower them back out and down slowly."
+  ],
+  "breathing": "Breathe out as the hands come together, in as they open.",
+  "mistakes": [
+   "Bending the elbows into a press.",
+   "Letting the shoulders roll forward at the top."
+  ],
+  "safety": "Keep the stretch comfortable at the bottom; don't let the cables pull the arms back too far.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "cable_chest_press",
+  "name": "Cable chest press",
+  "pattern": "horizontal_push",
+  "kind": "accessory",
+  "primary": [
+   "chest"
+  ],
+  "secondary": [
+   "front_delts",
+   "triceps"
+  ],
+  "equipment": [
+   [
+    "cable_station"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": false,
+  "loads": [
+   "shoulder",
+   "elbow"
+  ],
+  "setup": [
+   "Set the pulleys at chest height and stand in the middle in a split stance, handles at your chest."
+  ],
+  "execution": [
+   "Press both hands forward and slightly together until the arms are nearly straight.",
+   "Return under control until the hands are back beside your chest."
+  ],
+  "breathing": "Breathe out as you press, in as you return.",
+  "mistakes": [
+   "Leaning forward to use bodyweight.",
+   "Elbows flaring straight out to the sides."
+  ],
+  "safety": "Brace your stance so you don't get pulled backward as the weight returns.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "rope_hammer_curl",
+  "name": "Rope hammer curl",
+  "pattern": "elbow_flexion",
+  "kind": "accessory",
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "equipment": [
+   [
+    "cable_station"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": false,
+  "loads": [
+   "elbow",
+   "wrist"
+  ],
+  "setup": [
+   "Attach a rope to the low pulley. Hold the ends with palms facing each other, arms straight."
+  ],
+  "execution": [
+   "Curl the rope up, keeping the elbows at your sides and the palms facing in.",
+   "Lower slowly until the arms are straight."
+  ],
+  "breathing": "Breathe out as you curl, in as you lower.",
+  "mistakes": [
+   "Elbows drifting forward.",
+   "Leaning back to swing the weight up."
+  ],
+  "safety": "Stop short of any elbow pain and lower under control.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "cable_triceps_kickback",
+  "name": "Cable triceps kickback",
+  "pattern": "elbow_extension",
+  "kind": "accessory",
+  "primary": [
+   "triceps"
+  ],
+  "secondary": [],
+  "equipment": [
+   [
+    "cable_station"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": true,
+  "loads": [
+   "elbow"
+  ],
+  "setup": [
+   "Set a handle at the low pulley. Hinge forward with a flat back, upper arm pinned by your side."
+  ],
+  "execution": [
+   "Straighten the arm behind you until it's fully extended.",
+   "Bend it back to 90 degrees slowly, keeping the upper arm still."
+  ],
+  "breathing": "Breathe out as you straighten the arm, in as it bends.",
+  "mistakes": [
+   "Swinging the upper arm to move the weight.",
+   "Rounding the back."
+  ],
+  "safety": "Light weights work best here; a smooth squeeze matters more than the load.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "cable_pull_through",
+  "name": "Cable pull-through",
+  "pattern": "hinge",
+  "kind": "accessory",
+  "primary": [
+   "glutes",
+   "hamstrings"
+  ],
+  "secondary": [
+   "lower_back"
+  ],
+  "equipment": [
+   [
+    "cable_station"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": false,
+  "loads": [
+   "hip",
+   "lower_back"
+  ],
+  "setup": [
+   "Attach a rope to the low pulley. Face away from the machine, rope between your legs, and walk out a couple of steps."
+  ],
+  "execution": [
+   "Push the hips back with a slight knee bend until you feel the hamstrings stretch.",
+   "Drive the hips forward to stand tall, squeezing the glutes."
+  ],
+  "breathing": "Breathe in as you hinge back, out as you stand up.",
+  "mistakes": [
+   "Squatting down instead of pushing the hips back.",
+   "Leaning back at the top."
+  ],
+  "safety": "Keep your back flat throughout; the movement comes from the hips.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "cable_glute_kickback",
+  "name": "Cable glute kickback",
+  "pattern": "hinge",
+  "kind": "accessory",
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings"
+  ],
+  "equipment": [
+   [
+    "cable_station"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": true,
+  "loads": [
+   "hip"
+  ],
+  "setup": [
+   "Attach an ankle strap to the low pulley. Face the machine, hold it for balance and lean forward slightly."
+  ],
+  "execution": [
+   "Kick the strapped leg straight back by squeezing the glute.",
+   "Return slowly without letting the weight stack touch down."
+  ],
+  "breathing": "Breathe out as you kick back, in as you return.",
+  "mistakes": [
+   "Arching the lower back to get the leg higher.",
+   "Swinging the leg with momentum."
+  ],
+  "safety": "Keep the range small and controlled; your lower back should stay still.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "cable_woodchop",
+  "name": "Cable woodchop",
+  "pattern": "core",
+  "kind": "accessory",
+  "primary": [
+   "obliques"
+  ],
+  "secondary": [
+   "abs"
+  ],
+  "equipment": [
+   [
+    "cable_station"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": false,
+  "loads": [
+   "lower_back"
+  ],
+  "setup": [
+   "Set a handle high. Stand side-on, feet wide, and hold it with both hands above the near shoulder."
+  ],
+  "execution": [
+   "Pull the handle down and across your body to the opposite hip, turning through the chest.",
+   "Return slowly along the same path."
+  ],
+  "breathing": "Breathe out as you chop down, in as you return.",
+  "mistakes": [
+   "Bending the arms and pulling instead of rotating.",
+   "Twisting hard from the lower back."
+  ],
+  "safety": "Let the hips and chest turn together; stop if the lower back aches.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "cable_front_raise",
+  "name": "Cable front raise",
+  "pattern": "lateral_raise",
+  "kind": "accessory",
+  "primary": [
+   "front_delts"
+  ],
+  "secondary": [
+   "side_delts"
+  ],
+  "equipment": [
+   [
+    "cable_station"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": false,
+  "loads": [
+   "shoulder"
+  ],
+  "setup": [
+   "Stand facing away from a low pulley, the cable between your legs, holding the handle or rope with straight arms."
+  ],
+  "execution": [
+   "Raise the arms in front of you to shoulder height.",
+   "Lower slowly."
+  ],
+  "breathing": "Breathe out as you raise, in as you lower.",
+  "mistakes": [
+   "Leaning back to lift the weight.",
+   "Raising above shoulder height."
+  ],
+  "safety": "If your chest and shoulder pressing already feel like a lot, you may not need this one.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "single_arm_lat_pulldown",
+  "name": "Single-arm lat pulldown",
+  "pattern": "vertical_pull",
+  "kind": "accessory",
+  "primary": [
+   "lats"
+  ],
+  "secondary": [
+   "biceps",
+   "upper_back"
+  ],
+  "equipment": [
+   [
+    "cable_station"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": true,
+  "loads": [
+   "shoulder",
+   "elbow"
+  ],
+  "setup": [
+   "Set a handle on the high pulley. Kneel or sit facing it and hold the handle with one arm straight overhead."
+  ],
+  "execution": [
+   "Pull the elbow down to your side, as if putting it in your back pocket.",
+   "Let the arm rise back up slowly into a full stretch."
+  ],
+  "breathing": "Breathe out as you pull, in as the arm rises.",
+  "mistakes": [
+   "Leaning far to the side.",
+   "Pulling with the hand rather than the elbow."
+  ],
+  "safety": "Keep the shoulder down and away from your ear as you pull.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "cable_y_raise",
+  "name": "Cable Y-raise",
+  "pattern": "lateral_raise",
+  "kind": "accessory",
+  "primary": [
+   "side_delts"
+  ],
+  "secondary": [
+   "rear_delts",
+   "traps"
+  ],
+  "equipment": [
+   [
+    "cable_station"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": false,
+  "loads": [
+   "shoulder"
+  ],
+  "setup": [
+   "Set both pulleys low. Cross the cables and hold them with the opposite hands, standing in the middle."
+  ],
+  "execution": [
+   "Raise the arms up and out into a Y shape, thumbs pointing up.",
+   "Lower slowly back to the start."
+  ],
+  "breathing": "Breathe out as you raise, in as you lower.",
+  "mistakes": [
+   "Shrugging the shoulders up.",
+   "Using momentum from the legs."
+  ],
+  "safety": "Stay light and stop at about head height.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "cable_bayesian_curl",
+  "name": "Behind-the-body cable curl",
+  "pattern": "elbow_flexion",
+  "kind": "accessory",
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "equipment": [
+   [
+    "cable_station"
+   ]
+  ],
+  "difficulty": 2,
+  "unilateral": true,
+  "loads": [
+   "elbow"
+  ],
+  "setup": [
+   "Set a handle at the low pulley. Face away from the machine and step forward so the arm is slightly behind you."
+  ],
+  "execution": [
+   "Curl the handle forward and up, keeping the upper arm still.",
+   "Lower slowly until the arm is straight behind you."
+  ],
+  "breathing": "Breathe out as you curl, in as you lower.",
+  "mistakes": [
+   "Letting the elbow drift forward.",
+   "Rushing the stretched part of the rep."
+  ],
+  "safety": "The stretch at the bottom is the point; keep it smooth, not bouncy.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "cable_lateral_raise_behind",
+  "name": "Cable lateral raise, behind the back",
+  "pattern": "lateral_raise",
+  "kind": "accessory",
+  "primary": [
+   "side_delts"
+  ],
+  "secondary": [],
+  "equipment": [
+   [
+    "cable_station"
+   ]
+  ],
+  "difficulty": 2,
+  "unilateral": true,
+  "loads": [
+   "shoulder"
+  ],
+  "setup": [
+   "Set a handle at the low pulley. Stand side-on and hold it with the far hand, the cable running behind your back."
+  ],
+  "execution": [
+   "Raise the arm out to the side to shoulder height, leading with the elbow.",
+   "Lower slowly across the body."
+  ],
+  "breathing": "Breathe out as you raise, in as you lower.",
+  "mistakes": [
+   "Leaning away from the machine.",
+   "Lifting above shoulder height."
+  ],
+  "safety": "A light weight with a smooth arc beats a heavy swing.",
+  "source": null,
+  "planned": false
  }
 ]

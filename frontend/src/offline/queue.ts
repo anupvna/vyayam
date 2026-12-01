@@ -4,7 +4,7 @@
 // - how waiting changes show on screens loaded from the saved copy
 // - the stand-in answers shown until the server replies
 import type { Method, OutboxItem } from "./store";
-import type { Activity, ActivityToday, ActivityWeek, Assessment, LoggedSet, TrainingToday } from "../types";
+import type { Activity, ActivityToday, ActivityWeek, Assessment, LoggedSet, TrainingToday, Visit } from "../types";
 
 const DAY = String.raw`\d{4}-\d{2}-\d{2}`;
 const QUEUEABLE: [Method, RegExp][] = [
@@ -16,6 +16,8 @@ const QUEUEABLE: [Method, RegExp][] = [
   ["PUT", /^\/exercises\/[\w-]+\/preference$/],
   ["POST", /^\/activities$/], // cardio and floor work: also carry their own id
   ["DELETE", /^\/activities\/[\w-]+$/],
+  ["PUT", new RegExp(`^/training/visits/${DAY}$`)], // check in/out: the latest wins
+  ["DELETE", new RegExp(`^/training/visits/${DAY}$`)],
 ];
 
 export function isQueueable(method: string, path: string): method is Method {
@@ -92,6 +94,12 @@ export function applyPending<T>(path: string, data: T, pending: OutboxItem[]): T
     pending.filter((i) => i.method === "DELETE" && i.path.startsWith("/logs/")).map((i) => i.path.slice("/logs/".length)),
   );
   const checkIn = pending.filter((i) => i.path === "/readiness" && bodyOf(i).today === day).pop();
+  const visitChange = pending.filter((i) => i.path === `/training/visits/${day}`).pop();
+  const visit = !visitChange
+    ? t.visit
+    : visitChange.method === "DELETE"
+      ? null
+      : offlineVisit(bodyOf(visitChange) as { started_at: string; ended_at: string | null });
 
   const exercises = t.exercises.map((x) => {
     const mine = added.map((i) => bodyOf(i) as NewSet).filter((b) => b.exercise_id === x.exercise_id);
@@ -108,8 +116,16 @@ export function applyPending<T>(path: string, data: T, pending: OutboxItem[]): T
     exercises,
     day: { ...t.day, logged_sets: count },
     readiness,
+    visit,
     stop: t.stop || readiness?.verdict === "stop",
   } as unknown as T;
+}
+
+/** A gym visit saved on the phone, shown the way the server would return it. */
+export function offlineVisit(b: { started_at: string; ended_at?: string | null }): Visit {
+  const end = b.ended_at ?? null;
+  const minutes = end ? Math.round((Date.parse(end) - Date.parse(b.started_at)) / 60000) : null;
+  return { started_at: b.started_at, ended_at: end, minutes };
 }
 
 // Cardio and floor work waiting to sync. Each queued body carries a `preview` (how it

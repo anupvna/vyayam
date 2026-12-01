@@ -19,6 +19,7 @@ from fastapi import Depends, HTTPException, Request, status
 
 from app.auth import sessions
 from app.config import get_settings
+from app.library import custom_exercise, use_custom_exercises
 
 CSRF_HEADER = "X-CSRF-Token"
 
@@ -43,6 +44,13 @@ async def current_user(
     info = await sessions.lookup(conn, token) if token else None
     if info is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not logged in")
+    rows = await conn.fetch(
+        "SELECT id, name, muscle, equipment FROM custom_exercises WHERE user_id = $1",
+        info.user_id,
+    )
+    use_custom_exercises(
+        {r["id"]: custom_exercise(r["id"], r["name"], r["muscle"], r["equipment"]) for r in rows}
+    )
     return CurrentUser(
         id=info.user_id, email=info.email, session_hash=info.token_hash, csrf_token=info.csrf_token
     )

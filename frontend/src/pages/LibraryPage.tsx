@@ -1,12 +1,13 @@
 // Library tab: browse and search every exercise. Favorites float to the top; exercises
 // you can't do at your gym are shown dimmed.
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { api } from "../api";
 import { EquipmentArt } from "../components/EquipmentArt";
+import { OwnExerciseForm } from "../components/OwnExerciseForm";
 import { TabBar } from "../components/TabBar";
-import { artFor, filterExercises, sortExercises, type LibraryFilter } from "../library";
+import { artFor, filterExercises, groupByMuscle, sortExercises, type LibraryFilter } from "../library";
 import type { Catalog, ExerciseSummary } from "../types";
 
 const SCOPES: { id: LibraryFilter["scope"]; label: string }[] = [
@@ -19,7 +20,13 @@ export function LibraryPage() {
   const [items, setItems] = useState<ExerciseSummary[] | null>(null);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [error, setError] = useState(false);
-  const [filter, setFilter] = useState<LibraryFilter>({ query: "", muscle: null, scope: "gym" });
+  const [params] = useSearchParams();
+  const [filter, setFilter] = useState<LibraryFilter>({
+    query: "",
+    muscle: null,
+    scope: params.get("scope") === "favorites" ? "favorites" : "gym",
+  });
+  const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     Promise.all([api<ExerciseSummary[]>("/exercises"), api<Catalog>("/catalog")])
@@ -81,39 +88,78 @@ export function LibraryPage() {
           ))}
         </div>
 
+        {adding ? (
+          <section className="card">
+            <h2>Add your own exercise</h2>
+            <OwnExerciseForm
+              catalog={catalog}
+              initialName={filter.query.trim()}
+              initialMuscle={filter.muscle ?? undefined}
+              submitLabel="Add it"
+              cancelLabel="Cancel"
+              onCreated={(made) => {
+                setItems([...items, made]);
+                setAdding(false);
+                setFilter({ query: "", muscle: null, scope: "all" });
+              }}
+              onCancel={() => setAdding(false)}
+            />
+          </section>
+        ) : (
+          <button type="button" className="secondary add-own" onClick={() => setAdding(true)}>
+            Add your own exercise
+          </button>
+        )}
+
         {shown.length === 0 ? (
           <p className="muted empty">
             {filter.scope === "favorites"
-              ? "No favorites yet. Open an exercise and tap Favorite to keep it near the top."
-              : "Nothing matches. Try another search or muscle."}
+              ? "No favourites yet. Open an exercise and tap Favorite. Pick a few for each muscle, and your plan uses them."
+              : "Nothing matches. Try another search or muscle, or add your own."}
           </p>
+        ) : filter.scope === "favorites" && !filter.muscle ? (
+          groupByMuscle(shown, catalog.muscles.map((m) => m.id)).map((g) => (
+            <section key={g.muscle} className="fav-group">
+              <h3>
+                {muscleName(g.muscle)} <small className="muted">{g.items.length}</small>
+              </h3>
+              <ExerciseRows items={g.items} muscleName={muscleName} />
+            </section>
+          ))
         ) : (
-          <ul className="ex-list">
-            {shown.map((e) => (
-              <li key={e.id}>
-                <Link to={`/exercises/${e.id}`} className={`ex-row ${e.available ? "" : "dim"}`}>
-                  <span className="ex-art">
-                    <EquipmentArt id={artFor(e)} size={36} />
-                  </span>
-                  <span className="ex-text">
-                    <strong>
-                      {e.name}
-                      {e.preference === "favorite" && <span className="star" aria-label="Favorite"> ★</span>}
-                    </strong>
-                    <small>
-                      {e.primary.map(muscleName).join(", ")}
-                      {!e.available && ", not at your gym"}
-                      {e.available && !e.safe && ", avoid with your injury"}
-                      {e.preference === "hidden" && ", hidden"}
-                    </small>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <ExerciseRows items={shown} muscleName={muscleName} />
         )}
       </main>
       <TabBar />
     </>
+  );
+}
+
+function ExerciseRows({ items, muscleName }: { items: ExerciseSummary[]; muscleName: (id: string) => string }) {
+  return (
+    <ul className="ex-list">
+      {items.map((e) => (
+        <li key={e.id}>
+          <Link to={`/exercises/${e.id}`} className={`ex-row ${e.available ? "" : "dim"}`}>
+            <span className="ex-art">
+              <EquipmentArt id={artFor(e)} size={36} />
+            </span>
+            <span className="ex-text">
+              <strong>
+                {e.name}
+                {e.preference === "favorite" && <span className="star" aria-label="Favorite"> ★</span>}
+              </strong>
+              <small>
+                {e.primary.map(muscleName).join(", ")}
+                {e.custom && ", added by you"}
+                {!e.available && ", not at your gym"}
+                {e.available && !e.safe && ", avoid with your injury"}
+                {e.preference === "hidden" && ", hidden"}
+              </small>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
