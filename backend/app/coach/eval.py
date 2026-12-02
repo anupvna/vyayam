@@ -276,6 +276,10 @@ def report(results: list[Result], provider: str, verbose: bool) -> int:
     for g, oks in by_group.items():
         print(f"  {g:<11} {sum(oks)}/{len(oks)}")
     print("Answered by: " + ", ".join(f"{k} {v}" for k, v in sorted(sources.items())))
+    if provider in ("groq", "gemini") and not sources.get(provider):
+        why = next((w for r in results for w in r.outcome.rejected or []), "unknown")
+        print(f"\nNo reply came from {provider}, so this is not a {provider} score ({why}).")
+        return 1
     return 0 if total == len(results) else 1
 
 
@@ -295,7 +299,12 @@ def main() -> None:
     )
     parser.add_argument("-v", "--verbose", action="store_true", help="show each reply")
     args = parser.parse_args()
-    if args.provider != "engine" and not chain(args.provider):
+    keys = {"groq": get_settings().groq_api_key, "gemini": get_settings().gemini_api_key}
+    if (
+        args.provider in keys
+        and not keys[args.provider]
+        or (args.provider == "chain" and not chain("chain"))
+    ):
         sys.exit(f"No API key for {args.provider}. Add GROQ_API_KEY / GEMINI_API_KEY to .env.")
     results = asyncio.run(run(args.provider, args.only, args.pause))
     sys.exit(report(results, args.provider, args.verbose))
