@@ -64,3 +64,11 @@ async def test_no_spa_when_dist_missing(tmp_path: Path) -> None:
     app = create_app(use_lifespan=False, frontend_dist=tmp_path / "nope")
     async with AsyncClient(transport=ASGITransport(app=app), base_url="https://test") as c:
         assert (await c.get("/")).status_code == 404
+
+
+async def test_app_files_are_sent_compressed(dist: Path, client: AsyncClient) -> None:
+    (dist / "assets" / "big-abc123.js").write_text("console.log('vyayam');\n" * 500)
+    resp = await client.get("/assets/big-abc123.js", headers={"Accept-Encoding": "gzip"})
+    assert resp.status_code == 200
+    assert resp.headers["content-encoding"] == "gzip"
+    assert resp.text.startswith("console.log")

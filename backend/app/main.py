@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.middleware.gzip import GZipMiddleware
 
 from app.api import (
     activities,
@@ -45,6 +46,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 def create_app(*, use_lifespan: bool = True, frontend_dist: Path | None = None) -> FastAPI:
     s = get_settings()
     app = FastAPI(title="Vyayam", lifespan=lifespan if use_lifespan else None)
+    # Compress responses: the app's code goes out about a third of its size.
+    app.add_middleware(GZipMiddleware, minimum_size=1000)
 
     # Each app instance gets its own limiters, so tests never share counts.
     app.state.email_limiter = FailureLimiter(s.login_max_failures_per_email, s.login_window_seconds)
