@@ -108,3 +108,29 @@ async def test_users_only_ever_see_their_own_profile(make_user: UserFactory) -> 
     await bob.put("/api/profile", json=VALID | {"goal": "strength", "sex": "female"})
     assert (await alice.get("/api/profile")).json()["goal"] == "fat_loss"  # Alice untouched
     assert (await bob.get("/api/profile")).json()["goal"] == "strength"
+
+
+async def test_change_week_or_injuries_without_the_whole_setup(make_user: UserFactory) -> None:
+    client = await make_user("a@example.com")
+    await client.put("/api/profile", json=VALID)
+    resp = await client.put(
+        "/api/profile/schedule", json={"training_days": [4, 0, 2, 1, 3], "session_minutes": 75}
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["training_days"] == [0, 1, 2, 3, 4] and body["session_minutes"] == 75
+    assert body["goal"] == VALID["goal"]  # nothing else changed
+    bad = await client.put(
+        "/api/profile/schedule", json={"training_days": [0, 0], "session_minutes": 60}
+    )
+    assert bad.status_code == 422
+    seven = await client.put(
+        "/api/profile/schedule", json={"training_days": list(range(7)), "session_minutes": 60}
+    )
+    assert seven.status_code == 422
+    resp = await client.put("/api/profile/injuries", json={"injury_areas": ["knee", "knee"]})
+    assert resp.json()["injury_areas"] == ["knee"]
+    assert (
+        await client.put("/api/profile/injuries", json={"injury_areas": ["wing"]})
+    ).status_code == 422
+    assert resp.json()["training_days"] == [0, 1, 2, 3, 4]

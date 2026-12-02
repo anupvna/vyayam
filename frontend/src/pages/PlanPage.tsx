@@ -1,5 +1,5 @@
 // Plan tab: this week day by day. Skip a day (the rest of the week re-plans around
-// it) or restore it. Change split from here.
+// it) or restore it. Change your week (days, time, split) from here.
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate } from "react-router";
 
@@ -60,7 +60,7 @@ export function PlanPage() {
             <h1>This week</h1>
           </div>
           <Link to="/plan/split" className="link small">
-            Change split
+            Change your week
           </Link>
         </header>
 

@@ -8,6 +8,7 @@ import { unsyncedChanges } from "../offline/status";
 import { AdviceList } from "../components/AdviceList";
 import { AppearanceCard } from "../components/AppearanceCard";
 import { CardioLevelCard } from "../components/CardioLevelCard";
+import { InjuriesCard } from "../components/InjuriesCard";
 import { TabBar } from "../components/TabBar";
 import { DAY_NAMES, EXPERIENCE, goalName } from "../labels";
 import type { Profile } from "../types";
@@ -59,7 +60,24 @@ export function ProfilePage() {
 
         <section className="card">
           <div className="card-head">
-            <h2>Your setup</h2>
+            <h2>Your week</h2>
+            <Link to="/plan/split" className="link small">
+              Change
+            </Link>
+          </div>
+          <p>
+            {p.training_days.map((d) => DAY_NAMES[d]).join(", ")} · {p.session_minutes} min
+          </p>
+          <p className="muted small">Training days, time per session and your split, all on one screen.</p>
+        </section>
+
+        <InjuriesCard profile={p} onSaved={setProfile} />
+
+        <AppearanceCard />
+
+        <section className="card">
+          <div className="card-head">
+            <h2>About you</h2>
             <Link to="/onboarding" className="link small">
               Edit
             </Link>
@@ -82,16 +100,8 @@ export function ProfilePage() {
             </dd>
             <dt>Experience</dt>
             <dd>{EXPERIENCE.find((x) => x.id === p.experience)?.name}</dd>
-            <dt>Training days</dt>
-            <dd>
-              {p.training_days.map((d) => DAY_NAMES[d]).join(", ")}, {p.session_minutes} min
-            </dd>
-            <dt>Injuries</dt>
-            <dd>{p.injury_areas.length ? p.injury_areas.map((a) => a.charAt(0).toUpperCase() + a.slice(1).replace("_", " ")).join(", ") : "None"}</dd>
           </dl>
         </section>
-
-        <AppearanceCard />
 
         {p.advice.length > 0 && (
           <section className="card">

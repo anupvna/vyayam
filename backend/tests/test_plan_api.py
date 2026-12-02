@@ -202,3 +202,14 @@ async def test_plans_are_private(make_user: UserFactory) -> None:
     await bob.delete(f"/api/plan/days/{MONDAY}")  # Bob can't undo Alice's skip either
     alice_week = (await alice.get(f"/api/plan/week?today={MONDAY}")).json()
     assert alice_week["days"][0]["status"] == "skipped"
+
+
+async def test_splits_preview_other_days(make_user: UserFactory) -> None:
+    client = await make_user("a@example.com")
+    await _ready(client)
+    five = (await client.get("/api/plan/splits?days=0,1,2,3,4")).json()
+    assert five["recommended"] == "ulppl"
+    ul = next(s for s in five["splits"] if s["id"] == "upper_lower")
+    assert ul["fit_note"]  # built for 4 days, you picked 5
+    assert (await client.get("/api/plan/splits?days=0,9")).status_code == 422
+    assert (await client.get("/api/plan/splits?days=x")).status_code == 422

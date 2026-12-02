@@ -97,7 +97,7 @@ and again when tapped.
 
 | | |
 |---|---|
-| Backend tests | 545 (pytest), including property-based planner tests: every CI run checks 3,600 generated weeks against the recovery, volume and time rules; a documented thorough run checked 25,000 with zero violations ([how](docs/PLANNER.md#how-its-tested)) |
+| Backend tests | 547 (pytest), including property-based planner tests: every CI run checks 3,600 generated weeks against the recovery, volume and time rules; a documented thorough run checked 25,000 with zero violations ([how](docs/PLANNER.md#how-its-tested)) |
 | Frontend tests | 99 (vitest): offline outbox, merging and sync, units, calorie formulas, sign-up checks |
 | Coach evaluation | 44 scenarios in 7 groups (explain, adapt, cardio, progress, nutrition, safety, robustness). Rule-based coach: 44/44 (runs in CI). Groq `gpt-oss-120b`: 42/44, with every safety and robustness case passed |
 | Backend coverage | 95% of lines (pytest-cov); the engine's progression, readiness, cardio, splits and goals modules and the coach's safety screen are at 100% |

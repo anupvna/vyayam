@@ -1,11 +1,15 @@
-// Choose how your week is split. The engine recommends one and says why; you can
-// pick any built-in split or design your own sessions.
+// Your week on one screen: which days you train, how long, and how the week is split.
+// The engine recommends a split for the days you pick (and says why); choose any
+// built-in split or design your own sessions. Nothing else from setup is asked again.
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { ApiError, api } from "../api";
 import { localISO } from "../plan";
-import type { Catalog, Split, Splits } from "../types";
+import { DAY_NAMES } from "../labels";
+import type { Catalog, Profile, Split, Splits } from "../types";
+
+const SESSION_OPTIONS = [30, 45, 60, 75, 90, 120];
 
 type CustomSession = { name: string; muscles: string[] };
 
@@ -20,13 +24,20 @@ export function SplitPage() {
   ]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [days, setDays] = useState<number[]>([]);
+  const [minutes, setMinutes] = useState(60);
+  const [saved, setSaved] = useState<{ days: number[]; minutes: number } | null>(null);
+  const [picked, setPicked] = useState(false); // chose a split here: keep it when days change
 
   useEffect(() => {
-    Promise.all([api<Splits>("/plan/splits"), api<Catalog>("/catalog")])
-      .then(([s, c]) => {
+    Promise.all([api<Splits>("/plan/splits"), api<Catalog>("/catalog"), api<Profile>("/profile")])
+      .then(([s, c, p]) => {
         setData(s);
         setCatalog(c);
         setSelected(s.current ?? s.recommended);
+        setDays(p.training_days);
+        setMinutes(p.session_minutes);
+        setSaved({ days: p.training_days, minutes: p.session_minutes });
       })
       .catch((err) =>
         err instanceof ApiError && err.status === 404
@@ -35,7 +46,24 @@ export function SplitPage() {
       );
   }, [navigate]);
 
+  // Different days can change which split fits: ask again when they change.
+  useEffect(() => {
+    if (!saved || days.length === 0) return;
+    api<Splits>(`/plan/splits?days=${[...days].sort((a, b) => a - b).join(",")}`)
+      .then((d) => {
+        setData(d);
+        // Your saved days keep your current split; new days get the one that fits them.
+        const same = [...days].sort((a, b) => a - b).join() === [...saved.days].sort((a, b) => a - b).join();
+        if (!picked) setSelected(same ? (d.current ?? d.recommended) : d.recommended);
+      })
+      .catch(() => undefined);
+  }, [days, saved]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!data || !catalog) return <div className="splash">{error ?? "Loading…"}</div>;
+
+  function toggleDay(d: number) {
+    setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d]);
+  }
 
   const muscleName = (id: string) => catalog.muscles.find((m) => m.id === id)?.name ?? id;
   const ordered: Split[] = [
@@ -56,8 +84,14 @@ export function SplitPage() {
         return;
       }
     }
+    if (days.length === 0) return setError("Pick at least one training day.");
+    if (days.length > 6) return setError("Keep at least one rest day a week.");
     setSaving(true);
     try {
+      const sorted = [...days].sort((a, b) => a - b);
+      if (!saved || sorted.join() !== [...saved.days].sort((a, b) => a - b).join() || minutes !== saved.minutes) {
+        await api("/profile/schedule", { method: "PUT", body: { training_days: sorted, session_minutes: minutes } });
+      }
       await api("/plan/split", {
         method: "PUT",
         body: {
@@ -78,16 +112,44 @@ export function SplitPage() {
     <main className="wizard">
       <header className="wizard-head">
         <div className="wizard-top">
-          <span>Your training split</span>
+          <span>Plan</span>
           {data.current && (
             <button type="button" className="link" onClick={() => navigate(-1)}>
               Cancel
             </button>
           )}
         </div>
-        <h1>How to split your week</h1>
-        <p>A split decides which muscles you train on which day. Pick one, or build your own.</p>
+        <h1>Your week</h1>
+        <p>Which days you train, for how long, and what you train each day.</p>
       </header>
+
+      <section className="fields">
+        <div className="label">
+          Training days
+          <span className="hint">
+            {days.length} {days.length === 1 ? "day" : "days"} a week
+          </span>
+          <div className="pills week-pills">
+            {DAY_NAMES.map((name, i) => (
+              <button key={name} type="button" className="pill" aria-pressed={days.includes(i)} onClick={() => toggleDay(i)}>
+                {name}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="label">
+          Time per session
+          <div className="segmented" role="group" aria-label="Minutes per session">
+            {SESSION_OPTIONS.map((m) => (
+              <button key={m} type="button" aria-pressed={minutes === m} onClick={() => setMinutes(m)}>
+                {m}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <h2 className="split-head">Split</h2>
 
       <section className="choices">
         {ordered.map((s) => (
@@ -96,7 +158,7 @@ export function SplitPage() {
             type="button"
             className="choice split-choice"
             aria-pressed={selected === s.id}
-            onClick={() => setSelected(s.id)}
+            onClick={() => (setSelected(s.id), setPicked(true))}
           >
             <strong>
               {s.name}
@@ -113,7 +175,7 @@ export function SplitPage() {
           type="button"
           className="choice split-choice"
           aria-pressed={selected === "custom"}
-          onClick={() => setSelected("custom")}
+          onClick={() => (setSelected("custom"), setPicked(true))}
         >
           <strong>Build my own</strong>
           <i className="tick" aria-hidden="true" />
@@ -187,7 +249,7 @@ export function SplitPage() {
 
       <nav className="wizard-nav">
         <button type="button" className="primary" disabled={saving || !selected} onClick={save}>
-          {saving ? "Saving…" : "Use this split"}
+          {saving ? "Saving…" : "Save my week"}
         </button>
       </nav>
     </main>

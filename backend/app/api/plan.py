@@ -467,16 +467,29 @@ def _day_out(d: DayPlan) -> DayOut:
 
 @router.get("/splits", response_model=SplitsOut)
 async def list_splits(
-    user: CurrentUser = Depends(current_user), conn: asyncpg.Connection = Depends(get_conn)
+    days: str | None = None,
+    user: CurrentUser = Depends(current_user),
+    conn: asyncpg.Connection = Depends(get_conn),
 ) -> SplitsOut:
+    """The splits, the one recommended, and how each fits. `days` ("0,2,4") previews
+    other training days before saving them; without it, your saved days are used."""
     ctx = await _context(conn, user)
-    rec, reason = recommend_split(list(ctx.training_days), ctx.experience, ctx.goal)
+    training_days = ctx.training_days
+    if days:
+        try:
+            picked = sorted({int(d) for d in days.split(",")})
+        except ValueError:
+            raise HTTPException(422, "days must look like 0,2,4") from None
+        if not picked or len(picked) > 6 or any(d < 0 or d > 6 for d in picked):
+            raise HTTPException(422, "Pick 1 to 6 days, 0 (Mon) to 6 (Sun)")
+        training_days = tuple(picked)
+    rec, reason = recommend_split(list(training_days), ctx.experience, ctx.goal)
     current = await conn.fetchval("SELECT split_id FROM user_splits WHERE user_id = $1", user.id)
     return SplitsOut(
         recommended=rec,
         reason=reason,
         current=current,
-        splits=[_split_out(s, None, ctx.training_days) for s in SPLITS],
+        splits=[_split_out(s, None, training_days) for s in SPLITS],
     )
 
 

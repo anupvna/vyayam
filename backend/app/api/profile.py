@@ -162,3 +162,68 @@ async def preview_advice(
 ) -> list[AdviceOut]:
     """Live goal check for the onboarding screen, before anything is saved."""
     return _advice(body)
+
+
+# Small edits from Settings and the "Your week" screen, so changing one thing never
+# means going through the whole setup again.
+
+
+class ScheduleIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    training_days: list[int] = Field(min_length=1, max_length=6)
+    session_minutes: int = Field(ge=20, le=180)
+
+    @field_validator("training_days")
+    @classmethod
+    def _days(cls, v: list[int]) -> list[int]:
+        return ProfileIn._days(v)  # same rules as setup
+
+
+class InjuriesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    injury_areas: list[str] = Field(default_factory=list)
+
+    @field_validator("injury_areas")
+    @classmethod
+    def _parts(cls, v: list[str]) -> list[str]:
+        return ProfileIn._body_parts(v)
+
+
+async def _update(conn: asyncpg.Connection, user: CurrentUser, sets: str, *values) -> ProfileOut:
+    row = await conn.fetchrow(
+        f"UPDATE profiles SET {sets}, updated_at = now() WHERE user_id = $1 "
+        f"RETURNING {', '.join(_COLUMNS)}",
+        user.id,
+        *values,
+    )
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No profile yet")
+    return _to_out(row)
+
+
+@router.put("/schedule", response_model=ProfileOut)
+async def save_schedule(
+    body: ScheduleIn,
+    user: CurrentUser = Depends(csrf_user),
+    conn: asyncpg.Connection = Depends(get_conn),
+) -> ProfileOut:
+    """Training days and minutes per session, and nothing else."""
+    return await _update(
+        conn,
+        user,
+        "training_days = $2, session_minutes = $3",
+        body.training_days,
+        body.session_minutes,
+    )
+
+
+@router.put("/injuries", response_model=ProfileOut)
+async def save_injuries(
+    body: InjuriesIn,
+    user: CurrentUser = Depends(csrf_user),
+    conn: asyncpg.Connection = Depends(get_conn),
+) -> ProfileOut:
+    """Areas to keep out of the plan, and nothing else."""
+    return await _update(conn, user, "injury_areas = $2", body.injury_areas)

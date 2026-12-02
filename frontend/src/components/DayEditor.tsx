@@ -1,9 +1,10 @@
-// Edit the whole day in one place: for each exercise, tap an alternative to swap it,
-// or remove it; add exercises at the end. Changes apply to this day only.
-import { useCallback, useEffect, useState } from "react";
+// Edit the whole day in one place: one row per exercise with Swap and Remove, then add
+// exercises at the end. Swap opens the picker, best matches first. Changes apply to
+// this day only.
+import { useState } from "react";
 
 import { ApiError, api } from "../api";
-import type { Catalog, ExerciseSummary, PlannedExercise } from "../types";
+import type { Catalog, PlannedExercise } from "../types";
 import { ExercisePicker } from "./ExercisePicker";
 
 type Props = {
@@ -20,18 +21,10 @@ type Props = {
 type Change = { op: "replace" | "remove" | "add"; exercise_id: string; with_id?: string };
 
 export function DayEditor({ day, catalog, exercises, focus, loggedIds, edited, onChanged, onDone }: Props) {
-  const [options, setOptions] = useState<Record<string, ExerciseSummary[]> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState<string | null>(null); // an exercise id, or "add"
-
-  const load = useCallback(() => {
-    api<Record<string, ExerciseSummary[]>>(`/exercises/for-day/${day}?today=${day}`)
-      .then(setOptions)
-      .catch(() => setError("Couldn't load alternatives. Check your connection."));
-  }, [day]);
-
-  useEffect(load, [load, exercises.length]);
+  const muscle = (id: string) => catalog.muscles.find((m) => m.id === id)?.name ?? id;
 
   async function change(c: Change) {
     setBusy(true);
@@ -39,7 +32,6 @@ export function DayEditor({ day, catalog, exercises, focus, loggedIds, edited, o
     try {
       await api(`/plan/days/${day}/exercises`, { method: "POST", body: { today: day, ...c } });
       await onChanged();
-      load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "That didn't work. Try again.");
     } finally {
@@ -52,7 +44,6 @@ export function DayEditor({ day, catalog, exercises, focus, loggedIds, edited, o
     try {
       await api(`/plan/days/${day}/exercises?today=${day}`, { method: "DELETE" });
       await onChanged();
-      load();
     } finally {
       setBusy(false);
     }
@@ -60,66 +51,54 @@ export function DayEditor({ day, catalog, exercises, focus, loggedIds, edited, o
 
   return (
     <section className="day-editor" aria-label="Edit today's exercises">
-      <p className="muted small">Tap an alternative to swap it in. Changes are for today only.</p>
-      <ol className="edit-list">
+      <ol className="edit-rows">
         {exercises.map((e) => {
           const locked = loggedIds.includes(e.exercise_id);
-          const alts = options?.[e.exercise_id] ?? [];
           return (
-            <li key={e.exercise_id} className="edit-item">
-              <div className="edit-item-head">
+            <li key={e.exercise_id} className="edit-row">
+              <span className="edit-name">
                 <strong>{e.name}</strong>
-                {locked ? (
-                  <span className="muted small">Sets logged</span>
-                ) : (
+                <small>{locked ? "Sets logged, stays as it is" : `${e.sets} sets · ${e.primary.map(muscle).join(", ")}`}</small>
+              </span>
+              {!locked && (
+                <span className="edit-actions">
+                  <button type="button" className="text-btn" disabled={busy} onClick={() => setPicking(e.exercise_id)}>
+                    Swap
+                  </button>
                   <button
                     type="button"
-                    className="icon-btn"
-                    aria-label={`Remove ${e.name} for today`}
+                    className="text-btn quiet"
                     disabled={busy}
+                    aria-label={`Remove ${e.name} for today`}
                     onClick={() => change({ op: "remove", exercise_id: e.exercise_id })}
                   >
-                    ✕
+                    Remove
                   </button>
-                )}
-              </div>
-              {!locked && (
-                <div className="alt-chips" role="group" aria-label={`Instead of ${e.name}`}>
-                  {!options && <span className="muted small">Loading…</span>}
-                  {alts.map((a) => (
-                    <button
-                      key={a.id}
-                      type="button"
-                      className="chip"
-                      disabled={busy}
-                      onClick={() => change({ op: "replace", exercise_id: e.exercise_id, with_id: a.id })}
-                    >
-                      {a.name}
-                      {a.preference === "favorite" && " ★"}
-                    </button>
-                  ))}
-                  <button type="button" className="chip more" disabled={busy} onClick={() => setPicking(e.exercise_id)}>
-                    More…
-                  </button>
-                </div>
+                </span>
               )}
             </li>
           );
         })}
+        <li className="edit-row add">
+          <button type="button" className="text-btn" disabled={busy} onClick={() => setPicking("add")}>
+            + Add an exercise
+          </button>
+        </li>
       </ol>
+
       {error && (
-        <p className="error" role="alert">
+        <p className="error small" role="alert">
           {error}
         </p>
       )}
-      <div className="edit-actions">
-        <button type="button" className="secondary" disabled={busy} onClick={() => setPicking("add")}>
-          Add an exercise
-        </button>
-        {edited && (
-          <button type="button" className="link small" disabled={busy} onClick={reset}>
+
+      <div className="edit-actions-bar">
+        {edited ? (
+          <button type="button" className="text-btn quiet" disabled={busy} onClick={reset}>
             Back to the plan
           </button>
+        ) : (
+          <span className="muted small">Changes are for today only.</span>
         )}
         <button type="button" className="primary" onClick={onDone}>
           Done
