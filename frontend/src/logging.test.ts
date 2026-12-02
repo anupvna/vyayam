@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   clampSets,
+  lastCell,
+  rowDefaults,
   formatClock,
   formatWeight,
   fromDisplay,
@@ -94,5 +96,28 @@ describe("logging helpers", () => {
     expect(clampSets(0, 3, 0)).toBe(1);
     expect(clampSets(1, 3, 2)).toBe(2); // can't go below what's already logged
     expect(clampSets(8, 8, 0)).toBe(8); // a plan with more stays allowed
+  });
+
+  it("fills every row of the set table, ready to tick", () => {
+    const lb = (x: number) => fromDisplay(x, "imperial");
+    const hold: Target = { weight_kg: lb(50), reps: 16, reason: "", change: "more_reps" };
+    const last: LastSession = { day: "2026-11-21", sets: [40, 45, 50].map((w) => ({ weight_kg: lb(w), reps: 16 })) };
+    expect(rowDefaults(hold, [], 3, "imperial", last).map((r) => r.weight)).toEqual(["40", "45", "50"]);
+    // One set done: the two rows left carry on the pyramid.
+    expect(rowDefaults(hold, [logged(lb(40), 16)], 3, "imperial", last).map((r) => r.weight)).toEqual(["45", "50"]);
+    // Same weight every set: each row repeats it.
+    const flat: Target = { weight_kg: 60, reps: 8, reason: "", change: "increase" };
+    expect(rowDefaults(flat, [], 3, "metric", null)).toEqual([
+      { weight: "60", reps: "8" },
+      { weight: "60", reps: "8" },
+      { weight: "60", reps: "8" },
+    ]);
+    expect(rowDefaults(flat, [logged(60, 8), logged(60, 8)], 2, "metric", null)).toEqual([]);
+  });
+
+  it("shows last time's set in the Last column", () => {
+    expect(lastCell({ weight_kg: fromDisplay(180, "imperial"), reps: 10 }, "imperial")).toBe("180×10");
+    expect(lastCell({ weight_kg: 0, reps: 12 }, "metric")).toBe("12 reps");
+    expect(lastCell(undefined, "metric")).toBe("–");
   });
 });

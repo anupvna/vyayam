@@ -1,19 +1,38 @@
 // Chart colours and shared styling. The categorical palette was checked with a
-// colour-vision validator against the card surface (#1c2140): lightness band,
+// colour-vision validator against the dark card surface: lightness band,
 // chroma, colour-blind separation of neighbours, and contrast all pass. Keep this
 // order: it's what makes neighbouring colours distinguishable.
 export const SERIES = ["#b88a45", "#3987e5", "#199e70", "#9085e9", "#d55181"];
 
-export const INK = {
-  primary: "#f1ebdf",
-  secondary: "#9ca1bf",
-  muted: "#6a7099",
-  grid: "rgba(156, 161, 191, 0.14)",
-  surface: "#1c2140",
+// Ink and accent for each theme. INK and ACCENT are updated when the theme changes
+// (setChartTheme, called from ../theme.ts); charts rebuild their options then.
+const PALETTES = {
+  light: {
+    ink: { primary: "#141414", secondary: "#5f5e5b", muted: "#767470", grid: "rgba(20, 20, 20, 0.08)", surface: "#ffffff" },
+    accent: "#c2410c",
+    wash: "rgba(194, 65, 12, 0.10)",
+    tooltip: { bg: "#ffffff", border: "#dedcd8" },
+  },
+  dark: {
+    ink: { primary: "#f5f5f4", secondary: "#a3a3a0", muted: "#8a8884", grid: "rgba(245, 245, 244, 0.10)", surface: "#1c1c1c" },
+    accent: "#ff7a45",
+    wash: "rgba(255, 122, 69, 0.14)",
+    tooltip: { bg: "#262626", border: "#2e2e2e" },
+  },
 };
 
-export const ACCENT = "#cda35e"; // single-series lines (brass)
-export const ACCENT_WASH = "rgba(205, 163, 94, 0.16)";
+export const INK = { ...PALETTES.dark.ink };
+export let ACCENT = PALETTES.dark.accent; // single-series lines
+export let ACCENT_WASH = PALETTES.dark.wash;
+let TOOLTIP = PALETTES.dark.tooltip;
+
+export function setChartTheme(theme: "light" | "dark") {
+  const p = PALETTES[theme];
+  Object.assign(INK, p.ink);
+  ACCENT = p.accent;
+  ACCENT_WASH = p.wash;
+  TOOLTIP = p.tooltip;
+}
 
 // Recovery states: status colours, always shown with a text legend too.
 export const STATUS = {
@@ -22,7 +41,7 @@ export const STATUS = {
   fatigued: "#e2664c",
 };
 
-const FONT = '"Instrument Sans Variable", system-ui, sans-serif';
+const FONT = '"Inter Variable", system-ui, sans-serif';
 
 /** Shared base for every line chart: recessive grid and axes, readable ink, a
  * crosshair tooltip. */
@@ -34,8 +53,8 @@ export function baseOption() {
     tooltip: {
       trigger: "axis" as const,
       axisPointer: { type: "line" as const, lineStyle: { color: INK.muted } },
-      backgroundColor: "#252b52",
-      borderColor: "#323a66",
+      backgroundColor: TOOLTIP.bg,
+      borderColor: TOOLTIP.border,
       textStyle: { color: INK.primary, fontFamily: FONT, fontSize: 13 },
     },
     xAxis: {

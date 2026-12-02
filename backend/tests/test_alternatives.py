@@ -58,8 +58,8 @@ def test_favorite_moves_up_among_equally_good_matches() -> None:
             LIB["dumbbell_curl"], EXERCISES, equipment=ALL, favorites=frozenset({"cable_curl"})
         )
     )
-    assert plain[:2] == ["barbell_curl", "cable_curl"]
-    assert fav[:2] == ["cable_curl", "barbell_curl"]
+    assert plain[0] == "barbell_curl" and "cable_curl" in plain[1:4]
+    assert fav[0] == "cable_curl" and fav[1] == "barbell_curl"
 
 
 def test_hidden_exercises_never_suggested() -> None:

@@ -1,0 +1,592 @@
+/* Ember: the cleaner layout that goes with the theme tokens in styles.css. Loaded after
+   styles.css, so these rules win where both style the same thing. */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.card {
+  padding: 1.15rem;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+}
+
+.primary,
+.secondary {
+  border-radius: 999px;
+}
+
+.page-head h1 {
+  font-size: 2.6rem;
+}
+
+/* ---------- Today ---------- */
+
+.day-progress {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.day-progress-text {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.day-progress .bar {
+  position: relative;
+  display: block;
+  height: 6px;
+  border-radius: 6px;
+  background: var(--raised);
+  overflow: hidden;
+}
+
+.day-progress .bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 6px;
+  background: var(--brass);
+  transition: width 0.3s;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.tile {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 58px;
+  padding: 0.5rem 0.85rem;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--brass);
+  text-align: left;
+}
+
+.tile.on {
+  border-color: var(--brass);
+  background: var(--brass-wash);
+}
+
+.tile.done {
+  color: var(--ok);
+}
+
+.tile-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.tile-text b {
+  color: var(--ivory);
+  font-weight: 650;
+  font-size: 0.95rem;
+}
+
+.tile-text small {
+  color: var(--muted);
+  font-size: 0.76rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.options-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.pill-select {
+  display: block;
+  position: relative;
+}
+
+.pill-select select {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 38px;
+  padding: 0 2rem 0 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ivory);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 550;
+  max-width: 62vw;
+}
+
+.pill-select::after {
+  content: "";
+  position: absolute;
+  right: 0.85rem;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-right: 1.6px solid var(--muted);
+  border-bottom: 1.6px solid var(--muted);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+.pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ivory);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.pill-btn:hover:not(:disabled) {
+  border-color: var(--brass);
+}
+
+.workout-head h2 {
+  font-size: 1.3rem;
+}
+
+.exercises {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.ex {
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.ex.open {
+  border-color: color-mix(in srgb, var(--brass) 45%, var(--line));
+}
+
+.ex-head {
+  width: 100%;
+  min-height: 62px;
+  padding: 0.75rem 0.95rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.15rem 0.75rem;
+  text-align: left;
+  border-radius: 0;
+}
+
+.ex-title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.ex-title strong {
+  font-weight: 650;
+  font-size: 1rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex.open .ex-title strong {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 1.3rem;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+
+.ex-count {
+  grid-row: span 2;
+  color: var(--muted);
+  font-weight: 650;
+  font-size: 0.9rem;
+}
+
+.ex.done .ex-count {
+  color: var(--ok);
+}
+
+.ex-sub {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.tag {
+  flex: none;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--brass-wash);
+  color: var(--brass-bright);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.tag.quiet {
+  background: var(--raised);
+  color: var(--muted);
+}
+
+.tag.pr {
+  margin-left: 0.3rem;
+}
+
+.ex-body {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0 0.75rem 0.85rem;
+}
+
+.set-table {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.set-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.9fr) 40px;
+  gap: 0.45rem;
+  align-items: center;
+  padding: 0.2rem 0.3rem;
+  border-radius: 10px;
+  text-align: center;
+}
+
+.set-row.head {
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: var(--muted);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.set-row .last {
+  font-size: 0.8rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.set-row > span:first-child {
+  font-weight: 650;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.set-row input {
+  width: 100%;
+  height: 38px;
+  min-height: 0;
+  padding: 0 0.2rem;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: var(--raised);
+  color: var(--ivory);
+  text-align: center;
+  font: inherit;
+  font-weight: 650;
+  font-size: 1rem;
+}
+
+.set-row input:focus {
+  border-color: var(--brass);
+  outline: none;
+}
+
+.set-row.later input {
+  color: var(--muted);
+}
+
+.set-row.logged {
+  background: var(--brass-wash);
+}
+
+.set-row .val {
+  font-weight: 650;
+  font-size: 1rem;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  grid-auto-flow: column;
+  justify-content: center;
+}
+
+.tick {
+  width: 38px;
+  height: 38px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+}
+
+.set-row.next .tick {
+  border-color: var(--brass);
+  color: var(--brass);
+}
+
+.tick.on {
+  background: var(--brass);
+  border-color: var(--brass);
+  color: var(--on-accent);
+}
+
+.tick:disabled {
+  opacity: 0.35;
+}
+
+.ex-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ex-sets {
+  display: flex;
+  gap: 0.9rem;
+}
+
+.ex-actions {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.link.quiet {
+  color: var(--muted);
+}
+
+.tabbar a.active {
+  position: relative;
+}
+
+.tabbar a.active::before {
+  content: "";
+  position: absolute;
+  top: -0.5rem;
+  width: 20px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--brass);
+}
+
+/* ---------- How to do it ---------- */
+
+.detail-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.pill-btn.on {
+  border-color: var(--brass);
+  background: var(--brass-wash);
+  color: var(--brass-bright);
+}
+
+.detail-head {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.detail-head h1 {
+  font-size: 2.3rem;
+}
+
+.warning-line {
+  padding: 0.7rem 0.9rem;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--sindoor) 10%, transparent);
+  color: var(--ivory);
+  font-size: 0.9rem;
+}
+
+.card.how {
+  gap: 0.55rem;
+}
+
+.card.how h2 {
+  font-size: 1.05rem;
+  color: var(--brass-bright);
+  margin-top: 0.35rem;
+}
+
+.card.how h2:first-child {
+  margin-top: 0;
+}
+
+.card.how ul,
+.card.how ol {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.how-muscles {
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: start;
+}
+
+.how-muscles svg {
+  width: 110px;
+  height: auto;
+}
+
+.how-side {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.how-side h2 {
+  font-size: 1rem;
+}
+
+.how-side h2 + p {
+  margin-bottom: 0.4rem;
+}
+
+.need {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.need li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ivory);
+}
+
+.need svg {
+  flex: none;
+  color: var(--brass);
+}
+
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 1.2rem;
+  border-radius: 999px;
+  text-decoration: none;
+  font-weight: 650;
+}
+
+.detail-foot {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+}
+
+/* ---------- Library: small cards, three to a row ---------- */
+
+.ex-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.ex-tile {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.3rem;
+  height: 100%;
+  min-height: 112px;
+  padding: 0.75rem 0.45rem 0.6rem;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ivory);
+  text-align: center;
+  text-decoration: none;
+}
+
+.ex-tile:hover {
+  border-color: var(--brass);
+}
+
+.ex-tile.dim {
+  opacity: 0.55;
+}
+
+.ex-tile-art {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--brass);
+}
+
+.ex-tile strong {
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ex-tile small {
+  font-size: 0.68rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.ex-tile-star {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.45rem;
+  font-size: 0.75rem;
+  color: var(--brass);
+}
+
+.tile-text {
+  justify-items: start;
+  text-align: left;
+}

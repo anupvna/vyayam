@@ -775,7 +775,7 @@
  },
  {
   "id": "lying_leg_curl",
-  "name": "Lying leg curl",
+  "name": "Lying leg curl (prone)",
   "pattern": "knee_flexion",
   "kind": "accessory",
   "primary": [
@@ -3991,6 +3991,369 @@
    "Lifting above shoulder height."
   ],
   "safety": "A light weight with a smooth arc beats a heavy swing.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "machine_hip_abduction",
+  "name": "Hip abduction machine",
+  "pattern": "lunge",
+  "kind": "accessory",
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [],
+  "equipment": [
+   [
+    "hip_abductor"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": false,
+  "loads": [
+   "hip"
+  ],
+  "setup": [
+   "Set the pads to the outside of your knees, legs together.",
+   "Sit tall against the back pad and hold the handles."
+  ],
+  "execution": [
+   "Push your knees out against the pads as far as feels comfortable.",
+   "Pause, then let them come back together slowly."
+  ],
+  "breathing": "Breathe out as you push out, in as you return.",
+  "mistakes": [
+   "Letting the weight stack slam between reps.",
+   "Leaning forward to use your back."
+  ],
+  "safety": "Stop short of any pinching in the hip.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "machine_hip_adduction",
+  "name": "Hip adduction machine",
+  "pattern": "squat",
+  "kind": "accessory",
+  "primary": [
+   "adductors"
+  ],
+  "secondary": [],
+  "equipment": [
+   [
+    "hip_abductor"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": false,
+  "loads": [
+   "hip"
+  ],
+  "setup": [
+   "Set the pads to the inside of your knees, legs apart at a comfortable stretch.",
+   "Sit tall and hold the handles."
+  ],
+  "execution": [
+   "Squeeze your knees together against the pads.",
+   "Let them open back out slowly to the start."
+  ],
+  "breathing": "Breathe out as you squeeze, in as you open.",
+  "mistakes": [
+   "Starting with the legs too wide.",
+   "Bouncing out of the stretch."
+  ],
+  "safety": "Start with a modest stretch; the inner thigh strains easily.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "machine_ab_crunch",
+  "name": "Ab crunch machine",
+  "pattern": "core",
+  "kind": "accessory",
+  "primary": [
+   "abs"
+  ],
+  "secondary": [],
+  "equipment": [
+   [
+    "ab_crunch_machine"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": false,
+  "loads": [],
+  "setup": [
+   "Sit with your feet under the pads and hold the handles or rest your chest on the pad."
+  ],
+  "execution": [
+   "Curl your ribs down toward your hips, rounding your upper back.",
+   "Return slowly until your abs are stretched."
+  ],
+  "breathing": "Breathe out as you crunch down, in as you return.",
+  "mistakes": [
+   "Pulling with the arms.",
+   "Bending at the hips instead of curling the spine."
+  ],
+  "safety": "Keep the weight moderate; control matters more than load.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "machine_biceps_curl",
+  "name": "Biceps curl machine",
+  "pattern": "elbow_flexion",
+  "kind": "accessory",
+  "primary": [
+   "biceps"
+  ],
+  "secondary": [
+   "forearms"
+  ],
+  "equipment": [
+   [
+    "arm_curl_machine"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": false,
+  "loads": [
+   "elbow"
+  ],
+  "setup": [
+   "Set the seat so your upper arms rest flat on the pad and your elbows line up with the machine's pivot."
+  ],
+  "execution": [
+   "Curl the handles up toward your shoulders.",
+   "Lower slowly until your arms are almost straight."
+  ],
+  "breathing": "Breathe out as you curl, in as you lower.",
+  "mistakes": [
+   "Lifting the elbows off the pad.",
+   "Dropping the weight on the way down."
+  ],
+  "safety": "Stop short of locking out hard at the bottom.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "machine_triceps_extension",
+  "name": "Triceps extension machine",
+  "pattern": "elbow_extension",
+  "kind": "accessory",
+  "primary": [
+   "triceps"
+  ],
+  "secondary": [],
+  "equipment": [
+   [
+    "triceps_machine"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": false,
+  "loads": [
+   "elbow"
+  ],
+  "setup": [
+   "Set the seat so your elbows line up with the pivot and your upper arms rest on the pad."
+  ],
+  "execution": [
+   "Push the handles down until your arms are straight.",
+   "Let them come back up slowly to about 90 degrees."
+  ],
+  "breathing": "Breathe out as you push, in as you return.",
+  "mistakes": [
+   "Letting the elbows flare out.",
+   "Using your shoulders to push."
+  ],
+  "safety": "Keep the movement smooth; stop if the elbows ache.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "seated_dip_machine",
+  "name": "Seated dip machine (triceps press)",
+  "pattern": "elbow_extension",
+  "kind": "accessory",
+  "primary": [
+   "triceps"
+  ],
+  "secondary": [
+   "chest",
+   "front_delts"
+  ],
+  "equipment": [
+   [
+    "triceps_machine"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": false,
+  "loads": [
+   "shoulder",
+   "elbow"
+  ],
+  "setup": [
+   "Sit with your back against the pad and hold the handles at your sides, elbows bent."
+  ],
+  "execution": [
+   "Press the handles down until your arms are straight.",
+   "Let them rise slowly until your hands are near your ribs."
+  ],
+  "breathing": "Breathe out as you press, in as you return.",
+  "mistakes": [
+   "Shrugging the shoulders up.",
+   "Leaning forward to use the chest."
+  ],
+  "safety": "Keep the shoulders down and back; stop if the front of the shoulder hurts.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "machine_lateral_raise",
+  "name": "Lateral raise machine",
+  "pattern": "lateral_raise",
+  "kind": "accessory",
+  "primary": [
+   "side_delts"
+  ],
+  "secondary": [],
+  "equipment": [
+   [
+    "lateral_raise_machine"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": false,
+  "loads": [
+   "shoulder"
+  ],
+  "setup": [
+   "Set the seat so your shoulders line up with the pivots, and rest your arms against the pads."
+  ],
+  "execution": [
+   "Raise your elbows out to the side to shoulder height.",
+   "Lower slowly."
+  ],
+  "breathing": "Breathe out as you raise, in as you lower.",
+  "mistakes": [
+   "Shrugging the shoulders up.",
+   "Swinging with the torso."
+  ],
+  "safety": "Stay at or below shoulder height.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "torso_rotation_machine",
+  "name": "Torso rotation machine",
+  "pattern": "core",
+  "kind": "accessory",
+  "primary": [
+   "obliques"
+  ],
+  "secondary": [
+   "abs"
+  ],
+  "equipment": [
+   [
+    "torso_rotation_machine"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": true,
+  "loads": [
+   "lower_back"
+  ],
+  "setup": [
+   "Set the starting angle to a comfortable turn and sit tall with your chest against the pad."
+  ],
+  "execution": [
+   "Turn your torso to the other side in a smooth arc.",
+   "Return slowly; do all reps on one side, then switch."
+  ],
+  "breathing": "Breathe out as you turn, in as you return.",
+  "mistakes": [
+   "Twisting fast with momentum.",
+   "Turning further than is comfortable."
+  ],
+  "safety": "Use a light weight and a small range at first; stop if your lower back aches.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "machine_glute_kickback",
+  "name": "Glute kickback machine",
+  "pattern": "hinge",
+  "kind": "accessory",
+  "primary": [
+   "glutes"
+  ],
+  "secondary": [
+   "hamstrings"
+  ],
+  "equipment": [
+   [
+    "glute_kickback_machine"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": true,
+  "loads": [
+   "hip",
+   "lower_back"
+  ],
+  "setup": [
+   "Set up on the machine with your chest on the pad and one foot on the plate."
+  ],
+  "execution": [
+   "Push the plate back and up by squeezing your glute until the hip is straight.",
+   "Let it return slowly. Do all reps, then switch legs."
+  ],
+  "breathing": "Breathe out as you push, in as you return.",
+  "mistakes": [
+   "Arching the lower back to go further.",
+   "Kicking with momentum."
+  ],
+  "safety": "Keep your back still; the hip does the work.",
+  "source": null,
+  "planned": false
+ },
+ {
+  "id": "seated_leg_curl",
+  "name": "Seated leg curl",
+  "pattern": "knee_flexion",
+  "kind": "accessory",
+  "primary": [
+   "hamstrings"
+  ],
+  "secondary": [
+   "calves"
+  ],
+  "equipment": [
+   [
+    "leg_curl"
+   ]
+  ],
+  "difficulty": 1,
+  "unilateral": false,
+  "loads": [
+   "knee"
+  ],
+  "setup": [
+   "Set the back pad so your knees line up with the pivot, the leg pad just above your heels, and the thigh pad snug."
+  ],
+  "execution": [
+   "Pull your heels down and back as far as you can.",
+   "Let them return slowly until your legs are almost straight."
+  ],
+  "breathing": "Breathe out as you curl, in as you return.",
+  "mistakes": [
+   "Lifting the hips off the seat.",
+   "Letting the weight snap back."
+  ],
+  "safety": "Stop short of a hard lock at the top.",
   "source": null,
   "planned": false
  }

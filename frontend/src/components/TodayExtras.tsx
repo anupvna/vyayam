@@ -74,6 +74,25 @@ function LogMinutes({
   );
 }
 
+/** The warm-up as a small tile next to Check in; tapping it opens the details. */
+export function WarmupTile({ s, open, onToggle }: { s: Suggestion; open: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" className={`tile ${s.done ? "done" : ""}`} aria-expanded={open} onClick={onToggle}>
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        {s.done ? (
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        ) : (
+          <path d="M12 21c-4 0-6-2.7-6-6 0-4 4-6 4-10 3 2 5 5 5 8 1-1 1.5-2 1.5-3 1.5 1.5 1.5 3.5 1.5 5 0 3.3-2 6-6 6z" />
+        )}
+      </svg>
+      <span className="tile-text">
+        <b>{s.done ? "Warmed up" : "Warm-up"}</b>
+        <small>{s.done ? "Logged" : `${s.minutes} min · advised`}</small>
+      </span>
+    </button>
+  );
+}
+
 export function WarmupCard({ s, base }: { s: Suggestion; base: Base }) {
   const [busy, setBusy] = useState(false);
   return (

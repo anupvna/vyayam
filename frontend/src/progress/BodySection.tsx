@@ -7,6 +7,7 @@ import { SYNCED_EVENT, syncEvents } from "../offline/status";
 import { cmToDisplay, displayToCm, displayToKg, kgToDisplay, lengthUnit, parseOptional, rateLabel } from "../body";
 import { Chart } from "../charts/Chart";
 import { ACCENT, ACCENT_WASH, INK, SERIES, baseOption } from "../charts/theme";
+import { useTheme } from "../theme";
 import type { BodySummary, Profile } from "../types";
 
 type Props = { today: string; profile: Profile };
@@ -29,6 +30,7 @@ const FIELDS: { key: string; label: string }[] = [
 ];
 
 export function BodySection({ today, profile }: Props) {
+  const { theme } = useTheme(); // charts rebuild in the new colours when it changes
   const u = profile.unit_system;
   const wUnit = u === "metric" ? "kg" : "lb";
   const [data, setData] = useState<BodySummary | null>(null);
@@ -166,7 +168,7 @@ export function BodySection({ today, profile }: Props) {
           : []),
       ],
     };
-  }, [data, u, wUnit]);
+  }, [data, u, wUnit, theme]);
 
   const fatOption = useMemo(() => {
     if (!data || data.body_fat.length === 0) return null;
@@ -202,7 +204,7 @@ export function BodySection({ today, profile }: Props) {
         },
       ],
     };
-  }, [data]);
+  }, [data, theme]);
 
   const measureOption = useMemo(() => {
     if (!data || data.measurements.length < 2) return null;
@@ -227,7 +229,7 @@ export function BodySection({ today, profile }: Props) {
           .map((x) => [x.day, cmToDisplay(x[m.key] as number, u)]),
       })),
     };
-  }, [data, u]);
+  }, [data, u, theme]);
 
   if (!data) return <p className="muted">{error ?? "Loading…"}</p>;
 

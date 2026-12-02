@@ -6,6 +6,7 @@ import { ApiError, api } from "../api";
 import { useAuth } from "../auth";
 import { unsyncedChanges } from "../offline/status";
 import { AdviceList } from "../components/AdviceList";
+import { AppearanceCard } from "../components/AppearanceCard";
 import { CardioLevelCard } from "../components/CardioLevelCard";
 import { TabBar } from "../components/TabBar";
 import { DAY_NAMES, EXPERIENCE, goalName } from "../labels";
@@ -52,7 +53,7 @@ export function ProfilePage() {
         <header className="page-head">
           <div>
             <p className="greeting">{email}</p>
-            <h1>Profile</h1>
+            <h1>Settings</h1>
           </div>
         </header>
 
@@ -89,6 +90,8 @@ export function ProfilePage() {
             <dd>{p.injury_areas.length ? p.injury_areas.map((a) => a.charAt(0).toUpperCase() + a.slice(1).replace("_", " ")).join(", ") : "None"}</dd>
           </dl>
         </section>
+
+        <AppearanceCard />
 
         {p.advice.length > 0 && (
           <section className="card">

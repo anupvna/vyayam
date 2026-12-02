@@ -169,8 +169,9 @@ def test_new_exercises_wait_to_be_chosen() -> None:
     """Additions are in the library (and the 'something new' rotation) but don't
     replace anything in existing plans."""
     extra = [e for e in LIB.values() if not e.planned]
-    assert len(extra) >= 10
-    assert all(any("cable_station" in o for o in e.equipment) for e in extra)
+    assert len(extra) >= 20
+    assert all(e.kind == "accessory" for e in extra)  # cables and single-purpose machines
+    assert "prone" in LIB["lying_leg_curl"].name.lower()
     assert "low row" in LIB["seated_cable_row"].name.lower()  # findable by its gym name
 
 

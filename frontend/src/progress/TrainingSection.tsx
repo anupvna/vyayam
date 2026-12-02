@@ -9,6 +9,7 @@ import { MuscleMap } from "../components/MuscleMap";
 import { kgToDisplay } from "../body";
 import { WEEKDAY, parseISO } from "../plan";
 import { describe } from "../activity";
+import { useTheme } from "../theme";
 import type {
   ActivityWeek,
   CalendarDay,
@@ -34,6 +35,7 @@ const CAL_LABEL: Record<CalendarDay["status"], string> = {
 };
 
 export function TrainingSection({ today, profile, catalog }: Props) {
+  const { theme } = useTheme(); // charts rebuild in the new colours when it changes
   const u = profile.unit_system;
   const [summary, setSummary] = useState<WeeklySummary | null>(null);
   const [recovery, setRecovery] = useState<MuscleRecovery[]>([]);
@@ -103,7 +105,7 @@ export function TrainingSection({ today, profile, catalog }: Props) {
         },
       ],
     };
-  }, [history, u]);
+  }, [history, u, theme]);
 
   if (error) return <p className="muted">Couldn't load training stats. Check your connection and refresh.</p>;
   if (!summary || !volume) return <p className="muted">Loading…</p>;

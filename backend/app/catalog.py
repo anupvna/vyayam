@@ -59,6 +59,13 @@ EQUIPMENT: tuple[Equipment, ...] = (
     Equipment("shoulder_press_machine", "Shoulder press machine", "machines"),
     Equipment("row_machine", "Chest-supported row machine", "machines"),
     Equipment("assisted_pull_up", "Assisted pull-up / dip machine", "machines"),
+    Equipment("hip_abductor", "Hip abduction / adduction machine", "machines"),
+    Equipment("glute_kickback_machine", "Glute kickback machine", "machines"),
+    Equipment("arm_curl_machine", "Biceps curl machine", "machines"),
+    Equipment("triceps_machine", "Triceps extension / dip machine", "machines"),
+    Equipment("lateral_raise_machine", "Lateral raise machine", "machines"),
+    Equipment("ab_crunch_machine", "Ab crunch machine", "machines"),
+    Equipment("torso_rotation_machine", "Torso rotation machine", "machines"),
     # accessories
     Equipment("resistance_bands", "Resistance bands", "accessories"),
     Equipment("suspension_trainer", "Suspension trainer (TRX)", "accessories"),

@@ -334,6 +334,17 @@ const ART: Record<string, ReactNode> = {
   ),
 };
 
+// Single-purpose machines share the drawing of the closest machine we have.
+Object.assign(ART, {
+  hip_abductor: ART.leg_extension,
+  glute_kickback_machine: ART.hip_thrust_machine,
+  arm_curl_machine: ART.leg_curl,
+  triceps_machine: ART.assisted_pull_up,
+  lateral_raise_machine: ART.shoulder_press_machine,
+  ab_crunch_machine: ART.chest_press_machine,
+  torso_rotation_machine: ART.pec_deck,
+});
+
 export function EquipmentArt({ id, size = 56 }: { id: string; size?: number }) {
   return (
     <svg

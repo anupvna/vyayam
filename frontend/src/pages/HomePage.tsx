@@ -13,7 +13,7 @@ import { DayEditor } from "../components/DayEditor";
 import { ExercisePicker } from "../components/ExercisePicker";
 import { GymTimer } from "../components/GymTimer";
 import { RestTimer } from "../components/RestTimer";
-import { ActivityCard, AfterWorkout, WarmupCard } from "../components/TodayExtras";
+import { ActivityCard, AfterWorkout, WarmupCard, WarmupTile } from "../components/TodayExtras";
 import { TabBar } from "../components/TabBar";
 import { SYNCED_EVENT, getStatus, syncEvents } from "../offline/status";
 import { goalName } from "../labels";
@@ -31,13 +31,6 @@ type Load =
   | { state: "needs-split" }
   | { state: "error" }
   | ({ state: "ready" } & Base);
-
-function greeting(hour: number): string {
-  if (hour < 5) return "Up late";
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
 
 const TIME_OPTIONS = [30, 45, 60];
 
@@ -68,6 +61,7 @@ export function HomePage() {
   // Swapping one exercise for another (its id), or adding one ("add"), for today.
   const [picking, setPicking] = useState<string | null>(null);
   const [editing, setEditing] = useState(false); // editing the day's exercise list
+  const [warmupOpen, setWarmupOpen] = useState(false);
 
   const loadExtras = useCallback(async () => {
     try {
@@ -166,6 +160,14 @@ export function HomePage() {
   const planned = day.status === "planned" && !training.stop;
   const setsDone = training.exercises.reduce((n, e) => n + e.logged.length, 0);
   const setsTotal = day.exercises.reduce((n, e) => n + e.sets, 0);
+  const doneIds = new Set(
+    day.exercises
+      .filter((e) => (training.exercises.find((x) => x.exercise_id === e.exercise_id)?.logged.length ?? 0) >= e.sets)
+      .map((e) => e.exercise_id),
+  );
+  const exDone = doneIds.size;
+  // The exercise you're on: the first one not finished. It opens by itself.
+  const currentId = day.exercises.find((e) => !doneIds.has(e.exercise_id))?.exercise_id;
   const extraBase = { day: today, units, weightKg: p.weight_kg, catalog, onChange: () => void loadExtras() };
   const placeGym = day.place && day.place !== MAT_PLACE ? gyms.find((g) => g.name === day.place) : undefined;
   const placeValue = day.place === MAT_PLACE ? "mat" : (placeGym?.id ?? gym?.id ?? "");
@@ -240,16 +242,16 @@ export function HomePage() {
       <main className="page">
         <header className="page-head">
           <div>
-            <p className="greeting">{greeting(now.getHours())}</p>
-            <h1>Today</h1>
+            <p className="greeting">{now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
+            <h1>{day.status === "planned" ? day.session_name : day.status === "rest" ? "Rest day" : "Today"}</h1>
+            {day.status === "planned" && (
+              <p className="muted small">
+                {day.focus.slice(0, 3).map(muscleName).join(", ")} · about {day.minutes} min
+              </p>
+            )}
           </div>
           <div className="head-right">
-            {planned && setsDone > 0 && (
-              <span className="badge">
-                {setsDone}/{setsTotal} sets
-              </span>
-            )}
-            <Link to="/profile" className="avatar" aria-label="Profile and gyms">
+            <Link to="/profile" className="avatar" aria-label="Settings">
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
                 <path
                   d="M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6"
@@ -291,17 +293,8 @@ export function HomePage() {
 
         {!training.stop && !needsCheckIn && (
           <section className="today" aria-label="Today's workout">
-            <div>
-              <div className="today-day">{WEEKDAY_FULL[now.getDay()]}</div>
-              {day.status === "planned" && (
-                <p className="today-state">
-                  {day.session_name}, about {day.minutes} minutes
-                </p>
-              )}
-              {day.status === "rest" && <p className="today-state">Rest day</p>}
-              {day.status === "skipped" && <p className="today-state">Skipped</p>}
-              {training.deload && <p className="muted small">Deload week: lighter on purpose.</p>}
-            </div>
+            {day.status === "skipped" && <p className="muted">Skipped today.</p>}
+            {training.deload && <p className="muted small">Deload week: lighter on purpose.</p>}
 
             {training.suggest_rest && !easyChosen && (
               <div className="advice-block">
@@ -324,47 +317,67 @@ export function HomePage() {
 
             {planned && (!training.suggest_rest || easyChosen) && (
               <>
-                {setsDone === 0 || day.place ? (
-                  <label className="place-row">
-                    <span className="muted small">Training at</span>
-                    <select className="select" value={placeValue} disabled={busy || setsDone > 0} onChange={(e) => choosePlace(e.target.value)}>
-                      {gyms.map((g) => (
-                        <option key={g.id} value={g.id}>
-                          {g.name}
-                          {g.is_active ? " (usual)" : ""}
+                {setsTotal > 0 && (
+                  <div className="day-progress">
+                    <div className="day-progress-text">
+                      <span>
+                        {exDone} of {day.exercises.length} exercises
+                      </span>
+                      <span>
+                        {setsDone} of {setsTotal} sets
+                      </span>
+                    </div>
+                    <span className="bar" aria-hidden="true">
+                      <span style={{ width: `${Math.round((setsDone / setsTotal) * 100)}%` }} />
+                    </span>
+                  </div>
+                )}
+
+                <div className="tiles">
+                  <GymTimer day={today} visit={training.visit ?? null} onChange={(v) => setTraining({ ...training, visit: v })} />
+                  {extras?.warmup && <WarmupTile s={extras.warmup} open={warmupOpen} onToggle={() => setWarmupOpen(!warmupOpen)} />}
+                </div>
+                {warmupOpen && extras?.warmup && <WarmupCard s={extras.warmup} base={extraBase} />}
+
+                <div className="options-row">
+                  {(setsDone === 0 || day.place) && (
+                    <label className="pill-select">
+                      <span className="sr-only">Training at</span>
+                      <select value={placeValue} disabled={busy || setsDone > 0} onChange={(e) => choosePlace(e.target.value)}>
+                        {gyms.map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.name}
+                          </option>
+                        ))}
+                        <option value="mat">Home, mat only</option>
+                      </select>
+                    </label>
+                  )}
+                  <label className="pill-select">
+                    <span className="sr-only">Time today</span>
+                    <select value={minutes ?? ""} onChange={(e) => shorten(e.target.value ? Number(e.target.value) : null)}>
+                      <option value="">Full session</option>
+                      {TIME_OPTIONS.filter((m) => m < fullMinutes).map((m) => (
+                        <option key={m} value={m}>
+                          {m} min only
                         </option>
                       ))}
-                      <option value="mat">Home, mat only</option>
                     </select>
                   </label>
-                ) : null}
-                <div className="time-row" role="group" aria-label="Time available">
-                  <span className="muted small">Time today</span>
-                  <div className="segmented">
-                    <button type="button" aria-pressed={minutes === null} onClick={() => shorten(null)}>
-                      Full
-                    </button>
-                    {TIME_OPTIONS.filter((m) => m < fullMinutes).map((m) => (
-                      <button key={m} type="button" aria-pressed={minutes === m} onClick={() => shorten(m)}>
-                        {m} min
-                      </button>
-                    ))}
-                  </div>
                 </div>
                 {day.notes.map((n) => (
                   <p key={n} className="muted small">
                     {n}
                   </p>
                 ))}
-                <GymTimer day={today} visit={training.visit ?? null} onChange={(v) => setTraining({ ...training, visit: v })} />
-                {extras?.warmup && <WarmupCard s={extras.warmup} base={extraBase} />}
+
                 <div className="workout-head">
                   <h2>
                     Exercises
                     {day.edited && <small className="changed">Edited</small>}
                   </h2>
                   {!editing && (
-                    <button type="button" className="secondary small-btn" onClick={() => setEditing(true)}>
+                    <button type="button" className="pill-btn" onClick={() => setEditing(true)}>
                       Edit
                     </button>
                   )}
@@ -381,12 +394,13 @@ export function HomePage() {
                     onDone={() => setEditing(false)}
                   />
                 ) : (
-                <ol className="workout">
+                <ol className="exercises">
                   {day.exercises.map((e) => {
                     const t = training.exercises.find((x) => x.exercise_id === e.exercise_id);
                     return t ? (
                       <ExerciseLogger
                         key={`${e.exercise_id}-${minutes}`}
+                        startOpen={e.exercise_id === currentId}
                         exercise={e}
                         target={t.target}
                         logged={t.logged}

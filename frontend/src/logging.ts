@@ -94,3 +94,37 @@ export function formatClock(seconds: number): string {
   const s = Math.max(0, Math.ceil(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+
+/** Pre-filled weight and reps for every set not logged yet, so each row of the set
+ * table starts ready to tick: row by row, as if the rows above were done as shown. */
+export function rowDefaults(
+  target: Target,
+  logged: LoggedSet[],
+  sets: number,
+  u: UnitSystem,
+  last?: LastSession | null,
+): { weight: string; reps: string }[] {
+  const rows: { weight: string; reps: string }[] = [];
+  const sofar = [...logged];
+  for (let i = logged.length; i < sets; i++) {
+    const d = nextSetDefaults(target, sofar, u, last);
+    rows.push(d);
+    sofar.push({
+      id: `row-${i}`,
+      day: "",
+      exercise_id: "",
+      set_index: i + 1,
+      weight_kg: d.weight ? fromDisplay(Number(d.weight), u) : 0,
+      reps: Number(d.reps),
+      rir: null,
+      pr: false,
+    } as LoggedSet);
+  }
+  return rows;
+}
+
+/** "180×10" for the Last column. */
+export function lastCell(set: { weight_kg: number; reps: number } | undefined, u: UnitSystem): string {
+  if (!set) return "–";
+  return set.weight_kg ? `${toDisplay(set.weight_kg, u)}×${set.reps}` : `${set.reps} reps`;
+}

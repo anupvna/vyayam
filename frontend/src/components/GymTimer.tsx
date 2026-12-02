@@ -48,45 +48,32 @@ export function GymTimer({ day, visit, onChange }: Props) {
 
   const stamp = () => new Date().toISOString();
 
-  if (!visit)
-    return (
-      <div className="gym-timer">
-        <span className="muted small">Track your time at the gym</span>
-        <button type="button" className="action" onClick={() => save({ started_at: stamp(), ended_at: null })}>
-          Check in
-        </button>
-        {error && <p className="error small">{error}</p>}
-      </div>
-    );
-
-  if (running)
-    return (
-      <div className="gym-timer on">
-        <span>
-          <b>At the gym</b> since {clock(visit.started_at)} ·{" "}
-          <span aria-live="off">{formatDuration((now - Date.parse(visit.started_at)) / 60000)}</span>
-        </span>
-        <div className="gym-timer-actions">
-          <button type="button" className="action" onClick={() => save({ started_at: visit.started_at, ended_at: checkOutTime(visit.started_at) })}>
-            Check out
-          </button>
-          <button type="button" className="link small" onClick={() => save(null)}>
-            Cancel
-          </button>
-        </div>
-        {error && <p className="error small">{error}</p>}
-      </div>
-    );
+  // One tile: tap to check in, tap again to check out; after that it shows the total.
+  let title = "Check in";
+  let sub = "Time at the gym";
+  let action: () => void = () => void save({ started_at: stamp(), ended_at: null });
+  if (running && visit) {
+    title = formatDuration((now - Date.parse(visit.started_at)) / 60000);
+    sub = `Since ${clock(visit.started_at)} · tap to check out`;
+    action = () => void save({ started_at: visit.started_at, ended_at: checkOutTime(visit.started_at) });
+  } else if (visit) {
+    title = formatDuration(visit.minutes ?? 0);
+    sub = "At the gym today";
+    action = () => {
+      if (window.confirm("Clear today's gym time?")) void save(null);
+    };
+  }
 
   return (
-    <div className="gym-timer done">
-      <span>
-        <b>{formatDuration(visit.minutes ?? 0)}</b> at the gym ({clock(visit.started_at)} to {clock(visit.ended_at ?? visit.started_at)})
+    <button type="button" className={`tile ${running ? "on" : ""}`} onClick={action}>
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="8" />
+        <path d="M12 8v4l3 2" />
+      </svg>
+      <span className="tile-text">
+        <b>{title}</b>
+        <small>{error ?? sub}</small>
       </span>
-      <button type="button" className="link small" onClick={() => save({ started_at: visit.started_at, ended_at: null })}>
-        Still here
-      </button>
-      {error && <p className="error small">{error}</p>}
-    </div>
+    </button>
   );
 }

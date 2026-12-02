@@ -1,25 +1,70 @@
-/* Vyayam theme: indigo night, brass, ivory.
-   Inspired by the akhada (the traditional Indian gym): indigo dye, temple brass,
-   carved-stone lettering. Brass is used sparingly, for what matters on screen:
-   your choices and the next action. */
+/* Vyayam theme: Ember. Bold and plain: tall Anton headings and numbers, Inter for
+   everything else, one ember accent for what matters (your next action, what's done).
+   Light and dark use the same tokens; data-theme on <html> picks one (see theme.ts),
+   and with no choice yet the phone's setting decides. */
+
+:root,
+:root[data-theme="light"] {
+  --bg: #f3f2f0;
+  --surface: #ffffff;
+  --raised: #eae8e5;
+  --line: #dedcd8;
+  --brass: #c2410c; /* accent: primary action, selected, done */
+  --brass-bright: #b23a0b; /* accent as text on a surface */
+  --brass-wash: #fbe7dc; /* accent tint: tags, done rows */
+  --on-accent: #ffffff;
+  --ivory: #141414; /* text */
+  --muted: #5f5e5b;
+  --faint: #767470;
+  --sindoor: #b91c1c; /* warnings only */
+  --ok: #1e7a46;
+  --shade: rgba(20, 20, 20, 0.45); /* behind sheets */
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121212;
+    --surface: #1c1c1c;
+    --raised: #262626;
+    --line: #2e2e2e;
+    --brass: #ff7a45;
+    --brass-bright: #ff8f63;
+    --brass-wash: #3a1e14;
+    --on-accent: #121212;
+    --ivory: #f5f5f4;
+    --muted: #a3a3a0;
+    --faint: #8a8884;
+    --sindoor: #f87171;
+    --ok: #6fcf97;
+    --shade: rgba(0, 0, 0, 0.6);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #121212;
+  --surface: #1c1c1c;
+  --raised: #262626;
+  --line: #2e2e2e;
+  --brass: #ff7a45;
+  --brass-bright: #ff8f63;
+  --brass-wash: #3a1e14;
+  --on-accent: #121212;
+  --ivory: #f5f5f4;
+  --muted: #a3a3a0;
+  --faint: #8a8884;
+  --sindoor: #f87171;
+  --ok: #6fcf97;
+  --shade: rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
 
 :root {
-  --bg: #141830; /* indigo night */
-  --surface: #1c2140; /* cards */
-  --raised: #252b52; /* tiles, inputs on cards */
-  --line: #323a66; /* hairlines */
-  --brass: #cda35e; /* accent: selected state, primary action */
-  --brass-bright: #e3c48c;
-  --brass-wash: rgba(205, 163, 94, 0.12);
-  --ivory: #f1ebdf; /* text */
-  --muted: #9ca1bf;
-  --faint: #6a7099;
-  --sindoor: #e2664c; /* warnings only */
+  --display: "Anton", "Impact", "Arial Narrow", sans-serif;
+  --sans: "Inter Variable", "Inter", system-ui, -apple-system, sans-serif;
+  --radius: 14px;
 
-  --display: "Marcellus", "Iowan Old Style", Georgia, serif;
-  --sans: "Instrument Sans Variable", "Instrument Sans", system-ui, -apple-system, sans-serif;
-
-  color-scheme: dark;
   font-family: var(--sans);
   font-size: 16px;
   line-height: 1.5;
@@ -44,20 +89,22 @@ h3 {
   font-family: var(--display);
   font-weight: 400;
   letter-spacing: 0.01em;
-  line-height: 1.15;
+  line-height: 1.05;
+  text-transform: uppercase;
   margin: 0;
 }
 
 h1 {
-  font-size: 2.1rem;
+  font-size: 2.5rem;
 }
 
 h2 {
-  font-size: 1.45rem;
+  font-size: 1.35rem;
 }
 
 h3 {
-  font-size: 1.15rem;
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
 }
 
 p {
@@ -112,7 +159,7 @@ button:disabled {
 
 .primary {
   background: var(--brass);
-  color: #1a1408;
+  color: var(--on-accent);
   font-weight: 650;
   letter-spacing: 0.01em;
 }
@@ -202,7 +249,7 @@ textarea:focus {
 
 .segmented button[aria-pressed="true"] {
   background: var(--brass);
-  color: #1a1408;
+  color: var(--on-accent);
 }
 
 /* Choice cards: one big decision, with a line explaining it. */
@@ -258,8 +305,8 @@ textarea:focus {
   content: "";
   width: 9px;
   height: 5px;
-  border-left: 2px solid #1a1408;
-  border-bottom: 2px solid #1a1408;
+  border-left: 2px solid var(--on-accent);
+  border-bottom: 2px solid var(--on-accent);
   transform: translateY(-1px) rotate(-45deg);
 }
 
@@ -281,7 +328,7 @@ textarea:focus {
 
 .pill[aria-pressed="true"] {
   background: var(--brass);
-  color: #1a1408;
+  color: var(--on-accent);
 }
 
 .week-pills .pill {
@@ -403,7 +450,7 @@ textarea:focus {
 
 .advice li.warning {
   border-left-color: var(--sindoor);
-  background: rgba(226, 102, 76, 0.1);
+  background: color-mix(in srgb, var(--sindoor) 10%, transparent);
 }
 
 /* ---------- auth ---------- */
@@ -525,7 +572,7 @@ textarea:focus {
   gap: 0.75rem;
   padding: 1.5rem max(1.25rem, calc((100vw - 560px) / 2 + 1.25rem))
     calc(0.9rem + env(safe-area-inset-bottom));
-  background: linear-gradient(rgba(20, 24, 48, 0), var(--bg) 40%);
+  background: linear-gradient(transparent, var(--bg) 40%);
 }
 
 .wizard-nav .primary {
@@ -596,7 +643,7 @@ textarea:focus {
   justify-content: center;
   gap: 0.25rem;
   padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom));
-  background: rgba(20, 24, 48, 0.92);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-top: 1px solid var(--line);
@@ -626,13 +673,8 @@ textarea:focus {
 }
 
 .today {
-  padding: 1.5rem 1.35rem 1.35rem;
-  border-radius: 26px;
-  background:
-    radial-gradient(120% 90% at 100% 0%, rgba(205, 163, 94, 0.16), transparent 55%),
-    var(--surface);
   display: grid;
-  gap: 1.25rem;
+  gap: 0.9rem;
 }
 
 .today-day {
@@ -859,7 +901,7 @@ input[type="search"] {
 }
 
 .muscle-map .mm-body > * {
-  fill: #313963;
+  fill: var(--raised);
 }
 
 .muscle-map .mm-primary > * {
@@ -897,7 +939,7 @@ input[type="search"] {
 }
 
 .dot.secondary {
-  background: rgba(205, 163, 94, 0.35);
+  background: color-mix(in srgb, var(--brass) 35%, transparent);
 }
 
 .need {
@@ -1003,7 +1045,7 @@ input[type="search"] {
 }
 
 .badge.quiet {
-  background: rgba(156, 161, 191, 0.15);
+  background: color-mix(in srgb, var(--muted) 15%, transparent);
   color: var(--muted);
 }
 
@@ -1140,8 +1182,8 @@ input[type="search"] {
 .red-flags {
   padding: 0.9rem;
   border-radius: 14px;
-  background: rgba(226, 102, 76, 0.08);
-  border: 1px solid rgba(226, 102, 76, 0.35);
+  background: color-mix(in srgb, var(--sindoor) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sindoor) 35%, transparent);
 }
 
 .check {
@@ -1166,12 +1208,12 @@ input[type="search"] {
   gap: 0.8rem;
   padding: 1.4rem;
   border-radius: 22px;
-  background: rgba(226, 102, 76, 0.14);
+  background: color-mix(in srgb, var(--sindoor) 14%, transparent);
   border: 1.5px solid var(--sindoor);
 }
 
 .stop-card h2 {
-  color: #ffb3a3;
+  color: var(--sindoor);
 }
 
 .advice-block {
@@ -1195,7 +1237,7 @@ input[type="search"] {
 }
 
 .logger.done .workout-sets {
-  color: #8fd19e;
+  color: var(--ok);
 }
 
 .logger-head {
@@ -1259,7 +1301,7 @@ input[type="search"] {
 
 .badge.pr {
   background: var(--brass);
-  color: #1a1408;
+  color: var(--on-accent);
 }
 
 .set-entry {
@@ -1389,7 +1431,7 @@ input[type="search"] {
   padding: 1rem 1.1rem;
   border-radius: 16px;
   background: var(--brass);
-  color: #1a1408;
+  color: var(--on-accent);
   font-weight: 650;
   text-align: center;
   z-index: 10;
@@ -1408,7 +1450,7 @@ input[type="search"] {
 .week .done i {
   background: var(--brass);
   border-color: var(--brass);
-  color: #1a1408;
+  color: var(--on-accent);
   display: grid;
   place-items: center;
   font-style: normal;
@@ -1555,9 +1597,9 @@ input[type="search"] {
   position: absolute;
   top: 0;
   bottom: 0;
-  background: rgba(241, 235, 223, 0.12);
-  border-left: 1px solid rgba(241, 235, 223, 0.35);
-  border-right: 1px solid rgba(241, 235, 223, 0.35);
+  background: color-mix(in srgb, var(--ivory) 12%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--ivory) 35%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--ivory) 35%, transparent);
 }
 
 .vol-bar {
@@ -1743,7 +1785,7 @@ figcaption {
   top: 0.6rem;
   padding: 0.2rem 0.55rem;
   border-radius: 999px;
-  background: rgba(20, 24, 48, 0.75);
+  background: var(--shade);
   font-size: 0.78rem;
 }
 
@@ -1821,7 +1863,7 @@ figcaption {
 }
 
 .syncbar.warn {
-  background: rgba(226, 102, 76, 0.16);
+  background: color-mix(in srgb, var(--sindoor) 16%, transparent);
   color: var(--ivory);
 }
 
@@ -2324,7 +2366,7 @@ figcaption {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(10, 12, 28, 0.66);
+  background: var(--shade);
 }
 
 .sheet {

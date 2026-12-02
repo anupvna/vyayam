@@ -51,6 +51,11 @@ export function LibraryPage() {
             <p className="greeting">{items.length} exercises</p>
             <h1>Library</h1>
           </div>
+          {!adding && (
+            <button type="button" className="pill-btn" onClick={() => setAdding(true)}>
+              + Add your own
+            </button>
+          )}
         </header>
 
         <input
@@ -105,11 +110,7 @@ export function LibraryPage() {
               onCancel={() => setAdding(false)}
             />
           </section>
-        ) : (
-          <button type="button" className="secondary add-own" onClick={() => setAdding(true)}>
-            Add your own exercise
-          </button>
-        )}
+        ) : null}
 
         {shown.length === 0 ? (
           <p className="muted empty">
@@ -137,26 +138,20 @@ export function LibraryPage() {
 
 function ExerciseRows({ items, muscleName }: { items: ExerciseSummary[]; muscleName: (id: string) => string }) {
   return (
-    <ul className="ex-list">
+    <ul className="ex-grid">
       {items.map((e) => (
         <li key={e.id}>
-          <Link to={`/exercises/${e.id}`} className={`ex-row ${e.available ? "" : "dim"}`}>
-            <span className="ex-art">
-              <EquipmentArt id={artFor(e)} size={36} />
+          <Link to={`/exercises/${e.id}`} className={`ex-tile ${e.available ? "" : "dim"}`} title={e.primary.map(muscleName).join(", ")}>
+            {e.preference === "favorite" && (
+              <span className="ex-tile-star" aria-label="Favourite">
+                ★
+              </span>
+            )}
+            <span className="ex-tile-art">
+              <EquipmentArt id={artFor(e)} size={30} />
             </span>
-            <span className="ex-text">
-              <strong>
-                {e.name}
-                {e.preference === "favorite" && <span className="star" aria-label="Favorite"> ★</span>}
-              </strong>
-              <small>
-                {e.primary.map(muscleName).join(", ")}
-                {e.custom && ", added by you"}
-                {!e.available && ", not at your gym"}
-                {e.available && !e.safe && ", avoid with your injury"}
-                {e.preference === "hidden" && ", hidden"}
-              </small>
-            </span>
+            <strong>{e.name}</strong>
+            <small>{e.custom ? "Yours" : muscleName(e.primary[0] ?? "")}</small>
           </Link>
         </li>
       ))}
