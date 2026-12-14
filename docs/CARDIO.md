@@ -1,7 +1,6 @@
 # Cardio, mat work and training anywhere
 
-Everything here is optional. Lifting plans never depend on cardio; a short warm-up is
-advised before lifting.
+Everything here is optional. Lifting plans never depend on cardio.
 
 ## On Today
 
@@ -10,12 +9,12 @@ advised before lifting.
   swapped for the closest one that can (same ranking as the library's alternatives); a
   loaded lift becoming bodyweight gets 12 to 20 reps instead. If nothing fits (pulling
   with only a mat), it's left out with a note. Code: `engine/places.py`.
-- **Warm-up (advised)**: 5 easy minutes on a machine your gym has (treadmill, bike,
-  elliptical, rower, stair climber, jump rope), or marching and jumping jacks on a mat.
-  One tap logs it.
+- **Cardio tile**: next to the gym timer. Tap it to log what you did, the minutes and
+  the calories; it shows today's minutes and calories.
 - **Cool-down (optional)**: up to 6 stretches matched to the muscles trained, with
   holds and how-to. Code: `engine/cooldown.py`.
-- **Activity**: log anything, any day, including rest days and gym-free days.
+- Log anything, any day, including rest days and gym-free days. The Activity calendar
+  marks cardio-only days with a runner.
 
 ## Logging
 
@@ -67,7 +66,7 @@ cardio minutes; HIIT and jump rope do. Progress → Training shows the week day 
 
 ## The coach
 
-The coach sees the cardio target, what's logged this week, today's warm-up and
+The coach sees the cardio target, what's logged this week, today's
 stretches, and where you're training. It can propose **Train at home on a mat today**
 (and back to the gym), checked by the engine like every other action.
 

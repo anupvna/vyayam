@@ -145,18 +145,19 @@ export type PlannedExercise = {
 
 export type PlanDay = {
   date: string; // YYYY-MM-DD
-  status: "rest" | "planned" | "skipped";
+  // done: a day you trained (history: it never changes once a set is logged)
+  status: "rest" | "planned" | "skipped" | "done";
   session_key: string | null;
   session_name: string | null;
   focus: string[];
   minutes: number;
   exercises: PlannedExercise[];
   notes: string[];
-  swapped: boolean;
-  moved: boolean;
+  swapped: boolean; // you picked this session for the day
   logged_sets?: number;
   place?: string | null; // e.g. "home (mat only)" when not at the usual gym
   edited?: boolean; // exercises swapped, removed or added for this day
+  deload?: boolean;
 };
 
 export type SplitSession = { key: string; name: string; focus: string[] };
@@ -171,6 +172,29 @@ export type Split = {
 };
 
 export type Splits = { recommended: string; reason: string; current: string | null; splits: Split[] };
+
+/** A session of your own split: a ready-made session (`base`) plus muscles you added,
+ * or a session built from the muscles you picked. */
+export type EditableSession = { name: string; base?: string | null; muscles: string[] };
+export type CurrentSplit = Split & { editable: EditableSession[] };
+
+/** One day in the Activity calendar. */
+export type HistoryDay = {
+  date: string;
+  session_key: string | null; // null: no lifting (cardio or gym time only)
+  session_name: string | null;
+  focus: string[];
+  sets: number;
+  exercises: number;
+  cardio_minutes: number;
+  gym_minutes: number | null;
+};
+export type HistoryDetail = HistoryDay & {
+  started_at: string | null;
+  ended_at: string | null;
+  lifts: { exercise_id: string; name: string; primary: string[]; sets: { weight_kg: number; reps: number }[] }[];
+  cardio: Activity[];
+};
 
 export type Week = {
   start: string;
@@ -297,5 +321,9 @@ export type CoachMessage = {
 };
 
 export type Visit = { started_at: string; ended_at: string | null; minutes: number | null };
-export type PlanPrefs = { exercises_per_session: number | null; favorite_share: number | null };
+export type PlanPrefs = {
+  exercises_per_session: number | null;
+  favorite_share: number | null;
+  sets_per_exercise: number | null;
+};
 export type CustomEquipment = "barbell" | "dumbbell" | "machine" | "cable" | "bodyweight" | "other";

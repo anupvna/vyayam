@@ -44,6 +44,13 @@ async def _today(client, day: str = MONDAY, **params) -> dict:
     return resp.json()
 
 
+async def _train_wednesday(client) -> None:
+    """Do Wednesday's session (one set), so Friday is full body A again."""
+    wed = await _today(client, WEDNESDAY)
+    ex = wed["day"]["exercises"][0]["exercise_id"]
+    await client.post("/api/logs", json=_set(ex, 20, 10, day=WEDNESDAY))
+
+
 def _set(exercise_id: str, weight: float, reps: int, index: int = 1, day: str = MONDAY, **kw):
     return {
         "id": str(uuid.uuid4()),
@@ -186,6 +193,7 @@ async def test_progression_carries_into_the_next_session(make_user: UserFactory)
     lo, hi = main["reps"]
     for i in range(main["sets"]):  # hit the top of the range on every set
         await me.post("/api/logs", json=_set(main["exercise_id"], 60, hi, i + 1))
+    await _train_wednesday(me)
     friday = await _today(me, FRIDAY)  # full body A again
     target = next(e for e in friday["exercises"] if e["exercise_id"] == main["exercise_id"])
     assert target["target"]["change"] == "increase" and target["target"]["weight_kg"] > 60
@@ -204,6 +212,7 @@ async def test_last_session_is_shown_set_by_set(make_user: UserFactory) -> None:
     weights = [60, 65, 70, 72.5]
     for i, w in enumerate(weights):
         await me.post("/api/logs", json=_set(main, w, 8, i + 1))
+    await _train_wednesday(me)
     friday = next(e for e in (await _today(me, FRIDAY))["exercises"] if e["exercise_id"] == main)
     assert friday["last"]["day"] == MONDAY
     assert [x["weight_kg"] for x in friday["last"]["sets"]] == weights

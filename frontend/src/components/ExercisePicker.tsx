@@ -1,18 +1,19 @@
-// Choose an exercise: to do instead of a planned one, or to add to today. Shows the
-// closest matches first, lets you search everything, and lets you add your own when
-// it isn't in the library.
-import { useEffect, useMemo, useRef, useState } from "react";
+// Choose an exercise, to do instead of a planned one or to add to the day. Only
+// exercises for the same muscles are offered, and all of them: machines, cables and free
+// weights your gym has first, then ones that need gear not marked at your gym. Search
+// stays inside those muscles; not there, add your own.
+import { useEffect, useMemo, useState } from "react";
 
 import { ApiError, api } from "../api";
 import { pickerList } from "../library";
-import type { Catalog, ExerciseDetail, ExerciseSummary } from "../types";
+import type { Catalog, ExerciseSummary } from "../types";
 import { OwnExerciseForm } from "./OwnExerciseForm";
 
 type Props = {
   title: string;
   catalog: Catalog;
-  exclude: string[]; // already in today's workout
-  muscles: string[]; // what the swapped exercise works: closest matches first
+  exclude: string[]; // already in the workout
+  muscles: string[]; // swap: what the exercise works; add: the day's muscles
   like?: string; // the exercise being swapped: same movement first
   onPick: (exerciseId: string) => Promise<void>;
   onClose: () => void;
@@ -20,19 +21,13 @@ type Props = {
 
 export function ExercisePicker({ title, catalog, exclude, muscles, like, onPick, onClose }: Props) {
   const [items, setItems] = useState<ExerciseSummary[] | null>(null);
-  const [best, setBest] = useState<ExerciseSummary[]>([]); // the closest alternatives
+  const [picked, setPicked] = useState<string[]>(() => (like ? muscles : muscles.slice(0, 1)));
+  const [allMuscles, setAllMuscles] = useState(false);
   const [query, setQuery] = useState("");
+  const [showOther, setShowOther] = useState(false);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const box = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!like) return;
-    api<ExerciseDetail>(`/exercises/${like}`)
-      .then((d) => setBest(d.alternatives))
-      .catch(() => setBest([]));
-  }, [like]);
 
   useEffect(() => {
     api<ExerciseSummary[]>("/exercises")
@@ -43,17 +38,17 @@ export function ExercisePicker({ title, catalog, exclude, muscles, like, onPick,
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
-    box.current?.querySelector("input")?.focus();
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const top = query ? [] : best.filter((a) => !exclude.includes(a.id));
-  const shown = useMemo(() => {
-    if (!items) return [];
-    const skip = query ? exclude : [...exclude, ...top.map((a) => a.id)];
-    return pickerList(items, { query, exclude: skip, muscles, like }).slice(0, 40);
-  }, [items, query, exclude, muscles, like, top]);
+  const list = useMemo(
+    () => (items ? pickerList(items, { query, exclude, muscles: picked, like }) : []),
+    [items, query, exclude, picked, like],
+  );
+  const here = list.filter((e) => e.available || e.custom);
+  const other = list.filter((e) => !e.available && !e.custom);
   const muscleName = (id: string) => catalog.muscles.find((m) => m.id === id)?.name ?? id;
+  const chips = allMuscles ? catalog.muscles.map((m) => m.id) : [...new Set([...muscles, ...picked])];
 
   async function pick(id: string) {
     setBusy(true);
@@ -66,9 +61,24 @@ export function ExercisePicker({ title, catalog, exclude, muscles, like, onPick,
     }
   }
 
+  const row = (e: ExerciseSummary) => (
+    <li key={e.id}>
+      <button type="button" disabled={busy} onClick={() => pick(e.id)}>
+        <strong>
+          {e.name}
+          {e.preference === "favorite" && <span className="star"> ★</span>}
+        </strong>
+        <small>
+          {e.primary.map(muscleName).join(", ")}
+          {e.custom ? " · yours" : ""}
+        </small>
+      </button>
+    </li>
+  );
+
   return (
     <div className="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} ref={box}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
         <div className="sheet-head">
           <h2>{title}</h2>
           <button type="button" className="link" onClick={onClose}>
@@ -78,51 +88,46 @@ export function ExercisePicker({ title, catalog, exclude, muscles, like, onPick,
 
         {!adding && (
           <>
-            <input
-              type="search"
-              placeholder="Search all exercises"
-              aria-label="Search all exercises"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
+            <div className="pills small-pills" role="group" aria-label="Muscles">
+              {chips.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className="pill"
+                  aria-pressed={picked.includes(m)}
+                  onClick={() => setPicked(picked.includes(m) ? picked.filter((x) => x !== m) : [...picked, m])}
+                >
+                  {muscleName(m)}
+                </button>
+              ))}
+              {!allMuscles && (
+                <button type="button" className="text-btn" onClick={() => setAllMuscles(true)}>
+                  Other muscles
+                </button>
+              )}
+            </div>
+            <input type="search" placeholder="Search these" aria-label="Search these exercises" value={query} onChange={(e) => setQuery(e.target.value)} />
             {!items && !error && <p className="muted small">Loading…</p>}
-            {top.length > 0 && (
+            {picked.length === 0 && <p className="muted small">Pick a muscle above.</p>}
+
+            {here.length > 0 && (
               <>
-                <h3 className="pick-head">Best matches</h3>
-                <ul className="pick-list">
-                  {top.map((e) => (
-                    <li key={e.id}>
-                      <button type="button" className="best" disabled={busy} onClick={() => pick(e.id)}>
-                        <strong>
-                          {e.name}
-                          {e.preference === "favorite" && <span className="star"> ★</span>}
-                        </strong>
-                        <small>{e.primary.map(muscleName).join(", ")}</small>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {shown.length > 0 && <h3 className="pick-head">More for the same muscles</h3>}
+                <h3 className="pick-head">At your gym · {here.length}</h3>
+                <ul className="pick-list">{here.map(row)}</ul>
               </>
             )}
-            <ul className="pick-list">
-              {shown.map((e) => (
-                <li key={e.id}>
-                  <button type="button" disabled={busy} onClick={() => pick(e.id)}>
-                    <strong>
-                      {e.name}
-                      {e.preference === "favorite" && <span className="star"> ★</span>}
-                    </strong>
-                    <small>
-                      {e.primary.map(muscleName).join(", ")}
-                      {e.custom ? ", yours" : !e.available ? ", not listed at your gym" : ""}
-                      {!e.safe && ", avoid with your injury"}
-                    </small>
-                  </button>
-                </li>
+            {other.length > 0 &&
+              (showOther ? (
+                <>
+                  <h3 className="pick-head">Needs gear not marked at your gym</h3>
+                  <ul className="pick-list">{other.map(row)}</ul>
+                </>
+              ) : (
+                <button type="button" className="text-btn" onClick={() => setShowOther(true)}>
+                  {other.length} more that need gear not marked at your gym
+                </button>
               ))}
-            </ul>
-            {items && shown.length === 0 && top.length === 0 && <p className="muted small">Nothing matches that search.</p>}
+            {items && picked.length > 0 && list.length === 0 && <p className="muted small">Nothing matches that search.</p>}
             <button type="button" className="secondary" onClick={() => setAdding(true)}>
               Not here? Add your own
             </button>
@@ -133,7 +138,7 @@ export function ExercisePicker({ title, catalog, exclude, muscles, like, onPick,
           <OwnExerciseForm
             catalog={catalog}
             initialName={query.trim()}
-            initialMuscle={muscles[0]}
+            initialMuscle={picked[0] ?? muscles[0]}
             submitLabel="Add and use it"
             onCreated={(made) => pick(made.id)}
             onCancel={() => setAdding(false)}

@@ -342,7 +342,7 @@ async def activity_today(
             activity=s.activity, minutes=s.minutes, text=s.text, done=part in parts
         )
 
-    training = day.status == "planned" and bool(day.exercises)
+    training = day.status in ("planned", "done") and bool(day.exercises)
     stretches = []
     if training:
         muscles = list(dict.fromkeys(m for e in day.exercises for m in e.primary))

@@ -18,7 +18,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.api.plan import DayOut, _day_out, _week
+from app.api.plan import DayOut, _day_out, _plan, forget_trained_if_empty, record_trained
 from app.auth.deps import CurrentUser, csrf_user, current_user, get_conn
 from app.catalog import BODY_PART_IDS, EQUIPMENT_IDS
 from app.engine.alternatives import is_available
@@ -251,6 +251,8 @@ async def log_set(
         body.rir,
         body.note,
     )
+    if inserted is not None:
+        await record_trained(conn, user, body.day)  # the day's session is now fixed
     if inserted is None:  # a replay of a set we already have
         existing = await conn.fetchrow(
             "SELECT * FROM set_logs WHERE id = $1 AND user_id = $2", body.id, user.id
@@ -269,8 +271,38 @@ async def delete_set(
     user: CurrentUser = Depends(csrf_user),
     conn: asyncpg.Connection = Depends(get_conn),
 ) -> Response:
-    await conn.execute("DELETE FROM set_logs WHERE id = $1 AND user_id = $2", set_id, user.id)
+    day = await conn.fetchval(
+        "DELETE FROM set_logs WHERE id = $1 AND user_id = $2 RETURNING day", set_id, user.id
+    )
+    if day is not None:
+        await forget_trained_if_empty(conn, user, day)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+class SetEdit(BaseModel):
+    weight_kg: float = Field(ge=0, le=1000)
+    reps: int = Field(ge=0, le=100)
+
+
+@router.put("/logs/{set_id}", response_model=SetOut)
+async def edit_set(
+    set_id: UUID,
+    body: SetEdit,
+    user: CurrentUser = Depends(csrf_user),
+    conn: asyncpg.Connection = Depends(get_conn),
+) -> SetOut:
+    """Fix a set you logged: the weight or the reps."""
+    row = await conn.fetchrow(
+        """UPDATE set_logs SET weight_kg = $3, reps = $4 WHERE id = $1 AND user_id = $2
+           RETURNING *""",
+        set_id,
+        user.id,
+        body.weight_kg,
+        body.reps,
+    )
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Set not found")
+    return await _set_out(conn, user, row)
 
 
 @router.get("/logs", response_model=list[SetOut])
@@ -317,6 +349,9 @@ class TodayExercise(BaseModel):
     last: LastSession | None  # the previous session of this exercise, set by set
 
 
+MAX_VISIT = timedelta(hours=4)  # longer is a forgotten check-out; the app asks before then
+
+
 class VisitIn(BaseModel):
     """Time at the gym. Times come from the phone, so a tap made offline keeps the
     moment it was made when it syncs later."""
@@ -329,9 +364,9 @@ class VisitIn(BaseModel):
         if self.started_at.tzinfo is None or (self.ended_at and self.ended_at.tzinfo is None):
             raise ValueError("times need a time zone")
         if self.ended_at is not None and not (
-            self.started_at < self.ended_at <= self.started_at + timedelta(hours=8)
+            self.started_at < self.ended_at <= self.started_at + MAX_VISIT
         ):
-            raise ValueError("A visit ends after it starts, within 8 hours")
+            raise ValueError("A visit ends after it starts, within 4 hours")
         return self
 
 
@@ -380,23 +415,23 @@ async def training_today(
     found = await _assessment(conn, user, today)
     a, sore = found if found else (None, [])
 
-    week, _ = await _week(
-        conn, user, today, today, extra_injured=a.avoid_areas if a else frozenset()
-    )
-    day = next(d for d in week.days if d.date == today)
+    day = (
+        await _plan(conn, user, today, 1, today, extra_injured=a.avoid_areas if a else frozenset())
+    )[0]
+    training = day.status in ("planned", "done")
     stop = a is not None and a.verdict == "stop"
-    suggest_rest = a is not None and a.verdict == "rest"
+    suggest_rest = a is not None and a.verdict == "rest" and day.status == "planned"
 
     if stop:  # safety layer: no workout at all
         day.exercises = []
-    elif a is not None and day.status == "planned":
+    elif a is not None and training:
         for e in day.exercises:
             if suggest_rest or set(e.primary) & a.sore_muscles:
                 e.light, e.sets, e.rir = True, min(e.sets, LIGHT_MAX_SETS), LIGHT_RIR
             elif a.verdict == "lighter":
                 e.sets, e.rir = max(1, e.sets - 1), min(e.rir + 1, LIGHT_RIR)
         day.notes = list(a.messages) + day.notes
-    if minutes is not None and day.status == "planned" and day.minutes > minutes:
+    if minutes is not None and training and day.minutes > minutes:
         day.exercises = trim_to_minutes(day.exercises, minutes)
         day.notes.append(
             f"Shortened to fit {minutes} minutes: main lifts kept, accessories trimmed."
@@ -430,7 +465,7 @@ async def training_today(
             profile["unit_system"],
             rir=e.rir,
             light=e.light,
-            deload=week.deload,
+            deload=day.deload,
         )
         exercises.append(
             TodayExercise(
@@ -455,7 +490,7 @@ async def training_today(
         day=out,
         stop=stop,
         suggest_rest=suggest_rest,
-        deload=week.deload,
+        deload=day.deload,
         readiness=_assessment_out(a, sore) if a else None,
         exercises=exercises,
         visit=await _visit(conn, user, today),

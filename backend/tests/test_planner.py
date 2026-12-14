@@ -1,8 +1,9 @@
 """Planner tests.
 
 Example tests pin down specific behaviour. Property tests generate thousands of
-random (but valid) people, gyms, injuries, splits, skips and swaps, and assert that
-`check_week` finds zero rule violations in every single generated week.
+random (but valid) people, gyms, injuries, splits, history, skips and swaps, and
+assert that `check_days` finds zero rule violations in every generated schedule,
+and that days you trained never change.
 """
 
 import os
@@ -13,16 +14,15 @@ from hypothesis import strategies as st
 
 from app.catalog import BODY_PART_IDS, EQUIPMENT_IDS, PRESETS
 from app.engine.planner import (
-    MAX_CONSECUTIVE_DAYS,
     Override,
     PlanContext,
+    Trained,
     apply_consecutive_limit,
-    check_week,
+    check_days,
     estimate_minutes,
     hard_muscles,
-    plan_week,
+    schedule,
     trim_to_minutes,
-    week_volume,
 )
 from app.engine.splits import (
     MUSCLE_PATTERNS,
@@ -30,6 +30,7 @@ from app.engine.splits import (
     TEMPLATES,
     recommend_split,
     template_from_muscles,
+    template_with_extras,
 )
 from app.library import load_library
 
@@ -55,14 +56,41 @@ def ctx(**over) -> PlanContext:
     return PlanContext(**(base | over))
 
 
-def week(c: PlanContext, split_id: str, **kw):
-    return plan_week(
-        c, cycle(split_id), EXERCISES, week_start=MONDAY, week_index=kw.pop("week_index", 0), **kw
+def week(c: PlanContext, split, *, week_index: int = 0, today: date = MONDAY, **kw):
+    """Monday to Sunday. `split` is a split id or a list of sessions."""
+    cyc = cycle(split) if isinstance(split, str) else split
+    return schedule(
+        c,
+        cyc,
+        EXERCISES,
+        start=MONDAY,
+        days=7,
+        today=today,
+        started_on=MONDAY - timedelta(weeks=week_index),
+        **kw,
     )
 
 
-def planned(w):
-    return [d for d in w.days if d.status == "planned"]
+def planned(days):
+    return [d for d in days if d.status == "planned"]
+
+
+def did(day: date, split_id: str, key: str, c: PlanContext | None = None) -> Trained:
+    """A day trained: the session as the planner would have built it."""
+    t = TEMPLATES[key]
+    plan = planned(
+        schedule(
+            c or ctx(),
+            [t],
+            EXERCISES,
+            start=day,
+            days=1,
+            today=day,
+            started_on=day,
+            overrides={day: Override("swap", session_key=key)},
+        )
+    )
+    return Trained(day, key, t.name, t.focus, tuple(plan[0].exercises))
 
 
 # ---------------------------------------------------------------- split choice
@@ -85,23 +113,87 @@ def test_every_split_uses_real_templates() -> None:
         assert s.cycle and all(k in TEMPLATES for k in s.cycle)
 
 
-# ---------------------------------------------------------------- weekly plan
+# ---------------------------------------------------------------- the schedule
 
 
 def test_full_body_three_days() -> None:
     w = week(ctx(), "full_body")
     assert [d.session_name for d in planned(w)] == ["Full body A", "Full body B", "Full body A"]
     assert [d.date.weekday() for d in planned(w)] == [0, 2, 4]
-    assert check_week(w, ctx(), LIB) == []
+    assert check_days(w, ctx(), LIB) == []
 
 
-def test_cycle_continues_next_week() -> None:
-    # Upper/lower has 4 sessions; on 3 days a week, week 2 starts where week 1 stopped.
+def test_the_cycle_continues_from_what_you_trained() -> None:
+    # Upper/lower has 4 sessions. Last week you did three of them, so this week
+    # starts with the fourth, then a new round.
     c = ctx()
-    w0 = week(c, "upper_lower", week_index=0)
-    w1 = week(c, "upper_lower", week_index=1)
-    assert [d.session_key for d in planned(w0)] == ["upper_a", "lower_a", "upper_b"]
-    assert planned(w1)[0].session_key == "lower_b"
+    last = MONDAY - timedelta(days=7)
+    history = {
+        last: did(last, "upper_lower", "upper_a"),
+        last + timedelta(days=2): did(last + timedelta(days=2), "upper_lower", "lower_a"),
+        last + timedelta(days=4): did(last + timedelta(days=4), "upper_lower", "upper_b"),
+    }
+    w = week(c, "upper_lower", week_index=1, trained=history)
+    assert [d.session_key for d in planned(w)] == ["lower_b", "upper_a", "lower_a"]
+
+
+def test_days_you_trained_never_change() -> None:
+    """The bug that started this: you did Upper A on Saturday, and on Sunday changing
+    the day to Pull turned Saturday into Legs. Saturday is history: it stays."""
+    c = ctx(training_days=(1, 3, 4, 5, 6))
+    sat, sun = MONDAY + timedelta(days=5), MONDAY + timedelta(days=6)
+    history = {sat: did(sat, "ulppl", "upper_a")}
+    before = week(c, "ulppl", today=sun, trained=history)
+    after = week(
+        c,
+        "ulppl",
+        today=sun,
+        trained=history,
+        overrides={sun: Override("swap", session_key="pull")},
+    )
+    for w in (before, after):
+        assert w[5].status == "done" and w[5].session_key == "upper_a"
+        assert [e.exercise_id for e in w[5].exercises] == [
+            e.exercise_id for e in history[sat].exercises
+        ]
+    assert after[6].session_key == "pull" and after[6].swapped
+
+
+def test_past_days_without_training_are_just_rest() -> None:
+    w = week(ctx(), "full_body", today=MONDAY + timedelta(days=3))
+    assert [d.status for d in w[:3]] == ["rest", "rest", "rest"]  # nothing logged
+    assert planned(w)[0].session_name == "Full body A"  # the split waits for you
+
+
+def test_swap_counts_and_the_session_you_were_due_comes_next() -> None:
+    c = ctx(training_days=(0, 2, 4))
+    w = week(c, "ppl", overrides={MONDAY: Override("swap", session_key="legs")})
+    assert w[0].session_key == "legs" and w[0].swapped
+    assert [d.session_key for d in planned(w)[1:]] == ["push", "pull"]
+
+
+def test_skipped_session_waits_for_the_next_day() -> None:
+    c = ctx(training_days=(0, 2, 4))
+    w = week(c, "ppl", overrides={MONDAY: Override("skip")})
+    assert w[0].status == "skipped"
+    assert [d.session_key for d in planned(w)] == ["push", "pull"]  # never crammed
+    assert [d.date.weekday() for d in planned(w)] == [2, 4]
+
+
+def test_training_on_a_rest_day_when_you_choose_to() -> None:
+    tue = MONDAY + timedelta(days=1)
+    w = week(ctx(), "full_body", today=tue, overrides={tue: Override("swap", session_key="full_b")})
+    assert w[1].status == "planned" and w[1].session_key == "full_b"
+    assert planned(w)[1].session_key == "full_a"  # Wednesday: the next one owed
+
+
+def test_next_session_avoids_yesterdays_muscles_when_it_can() -> None:
+    # Legs yesterday (Sunday): Monday's owed Lower A is pushed back for Upper A.
+    c = ctx(training_days=(0, 2, 4, 6))
+    sun = MONDAY - timedelta(days=1)
+    history = {sun: did(sun, "upper_lower", "lower_b")}
+    w = week(c, "upper_lower", trained=history, week_index=1)
+    assert w[0].session_key == "upper_a"
 
 
 def test_main_lifts_come_first_and_get_compound_prescriptions() -> None:
@@ -115,14 +207,13 @@ def test_main_lifts_come_first_and_get_compound_prescriptions() -> None:
 def test_home_gym_only_uses_home_equipment() -> None:
     c = ctx(equipment=HOME, training_days=(0, 1, 3, 4))
     w = week(c, "upper_lower")
-    assert check_week(w, c, LIB) == []
+    assert check_days(w, c, LIB) == []
     assert all(len(d.exercises) >= 4 for d in planned(w))
 
 
 def test_injury_keeps_loaded_exercises_out() -> None:
     c = ctx(injured=frozenset({"knee", "lower_back"}))
-    w = week(c, "full_body")
-    for d in planned(w):
+    for d in planned(week(c, "full_body")):
         for e in d.exercises:
             assert not set(LIB[e.exercise_id].loads) & {"knee", "lower_back"}
 
@@ -148,18 +239,23 @@ def test_exercises_per_session_fewer_keeps_main_lifts() -> None:
     assert [e.exercise_id for e in short.exercises][: len(mains)] == mains[:3]
 
 
-def test_exercises_per_session_more_adds_accessories_when_time_allows() -> None:
-    default = planned(week(ctx(session_minutes=120), "upper_lower"))[0]
-    more = planned(week(ctx(session_minutes=120, exercises_per_session=9), "upper_lower"))[0]
-    assert len(more.exercises) > len(default.exercises)
-    assert len({e.exercise_id for e in more.exercises}) == len(more.exercises)  # no repeats
-    # The time limit still wins.
-    tight = planned(week(ctx(session_minutes=30, exercises_per_session=10), "upper_lower"))[0]
-    assert estimate_minutes(tight.exercises) <= 30
+def test_exercises_you_ask_for_are_what_you_get() -> None:
+    """More exercises than fit the time: sets are cut (to 2), never exercises."""
+    for n in (8, 9, 10):
+        tight = planned(week(ctx(session_minutes=30, exercises_per_session=n), "upper_lower"))
+        for d in tight:
+            assert len(d.exercises) == n
+            assert all(e.sets >= 1 for e in d.exercises)
+    roomy = planned(week(ctx(session_minutes=120, exercises_per_session=9), "upper_lower"))[0]
+    assert len({e.exercise_id for e in roomy.exercises}) == 9  # no repeats
+
+
+def test_sets_per_exercise() -> None:
+    day = planned(week(ctx(sets_per_exercise=4, session_minutes=120), "full_body"))[0]
+    assert {e.sets for e in day.exercises if not e.light} == {4}
 
 
 def test_favorite_share_mixes_favourites_and_others() -> None:
-    # Favourites that fit an upper-body day.
     favs = frozenset(
         {"dumbbell_bench_press", "lat_pulldown", "cable_lateral_raise", "hammer_curl"}
     ) & set(LIB)
@@ -173,29 +269,25 @@ def test_favorite_share_mixes_favourites_and_others() -> None:
 def test_other_exercises_rotate_every_four_weeks() -> None:
     c = ctx(favorite_share=50)
 
-    def sessions(i: int) -> dict[str, list[str]]:
-        w = week(c, "upper_lower", week_index=i)
-        return {d.session_key: [e.exercise_id for e in d.exercises] for d in planned(w)}
+    def first(i: int) -> list[str]:
+        return [e.exercise_id for e in planned(week(c, "upper_lower", week_index=i))[0].exercises]
 
-    w0, w1, w3, w4 = sessions(0), sessions(1), sessions(3), sessions(4)
-    shared = w0.keys() & w1.keys() & w3.keys() & w4.keys()
-    assert shared
-    for k in shared:  # stable within a 4-week block, so you can progress
-        assert w0[k] == w1[k] == w3[k]
-    assert any(w4[k] != w0[k] for k in shared)  # then something changes
+    assert first(0) == first(1) == first(3)  # stable within a 4-week block
+    assert first(4) != first(0)  # then something changes
 
 
 def test_default_plan_is_unchanged_without_preferences() -> None:
-    a = week(ctx(), "full_body", week_index=4)
-    b = week(ctx(), "full_body", week_index=0)
-    first = [[e.exercise_id for e in d.exercises] for d in planned(a)]
-    assert first == [[e.exercise_id for e in d.exercises] for d in planned(b)]
+    a = planned(week(ctx(), "full_body", week_index=4))
+    b = planned(week(ctx(), "full_body", week_index=0))
+    first = [[e.exercise_id for e in d.exercises] for d in a]
+    assert first == [[e.exercise_id for e in d.exercises] for d in b]
 
 
 def test_hidden_exercises_are_never_planned() -> None:
     c = ctx(hidden=frozenset({"barbell_bench_press", "bench_press", "dumbbell_bench_press"}))
-    w = week(c, "full_body")
-    assert all(e.exercise_id not in c.hidden for d in planned(w) for e in d.exercises)
+    assert all(
+        e.exercise_id not in c.hidden for d in planned(week(c, "full_body")) for e in d.exercises
+    )
 
 
 def test_beginners_get_a_forced_rest_after_four_days_in_a_row() -> None:
@@ -203,33 +295,75 @@ def test_beginners_get_a_forced_rest_after_four_days_in_a_row() -> None:
     assert dropped == [4] and kept == [0, 1, 2, 3, 5]
     c = ctx(experience="beginner", training_days=(0, 1, 2, 3, 4, 5))
     w = week(c, "ppl")
-    assert w.days[4].status == "rest" and any("rest day" in n for n in w.notes)
+    assert w[4].status == "rest" and any("Rest day" in n for n in w[4].notes)
 
 
 def test_deload_halves_sets_and_eases_effort() -> None:
     c = ctx()
     normal = planned(week(c, "full_body", week_index=0))[0].exercises[0]
     deload_week = week(c, "full_body", week_index=4)  # every 5th week for intermediates
-    assert deload_week.deload
-    light = planned(deload_week)[0].exercises[0]
-    assert light.sets < normal.sets and light.rir > normal.rir
+    first = planned(deload_week)[0]
+    assert first.deload
+    assert first.exercises[0].sets < normal.sets and first.exercises[0].rir > normal.rir
 
 
 def test_back_to_back_full_body_days_are_made_light_not_hard() -> None:
     c = ctx(training_days=(0, 1))
     w = week(c, "full_body")
-    tue = w.days[1]
-    assert any(e.light for e in tue.exercises)
-    assert not (hard_muscles(w.days[0]) & hard_muscles(tue))
-    assert check_week(w, c, LIB) == []
+    assert any(e.light for e in w[1].exercises)
+    assert not (hard_muscles(w[0].exercises) & hard_muscles(w[1].exercises))
+    assert check_days(w, c, LIB) == []
 
 
-def test_previous_week_sunday_counts_for_monday_recovery() -> None:
-    c = ctx(training_days=(0, 2, 4))
-    w = week(c, "full_body", previous_hard=frozenset({"quads", "chest"}))
-    monday = w.days[0]
-    lightened = [e for e in monday.exercises if set(e.primary) & {"quads", "chest"}]
-    assert lightened and all(e.light for e in lightened)
+def test_a_session_you_picked_is_left_as_you_picked_it() -> None:
+    """Choosing Pull the day after Upper A no longer quietly cuts it to 2 exercises."""
+    c = ctx(training_days=(0, 1, 2, 3, 4, 5, 6))
+    tue = MONDAY + timedelta(days=1)
+    history = {MONDAY: did(MONDAY, "ulppl", "upper_a")}
+    auto = week(c, "ulppl", today=tue, trained=history)
+    picked = week(
+        c,
+        "ulppl",
+        today=tue,
+        trained=history,
+        overrides={tue: Override("swap", session_key="pull")},
+    )
+    pull = picked[1]
+    assert pull.session_key == "pull" and not any(e.light for e in pull.exercises)
+    assert len(pull.exercises) >= 5
+    assert any("yesterday" in n for n in pull.notes)
+    assert auto[1].session_key != "upper_a"
+
+
+def test_sessions_with_added_muscles() -> None:
+    push_abs = template_with_extras(TEMPLATES["push"], "custom_0", "Push + abs", ["abs", "chest"])
+    assert push_abs.slots[: len(TEMPLATES["push"].slots)] == TEMPLATES["push"].slots
+    assert [s.muscles for s in push_abs.slots[len(TEMPLATES["push"].slots) :]] == [("abs",)]
+    day = planned(week(ctx(session_minutes=120), [push_abs]))[0]
+    assert any(LIB[e.exercise_id].pattern == "core" for e in day.exercises)
+
+
+def test_a_long_custom_split_rotates_through_every_day() -> None:
+    names = ["Chest", "Back", "Legs", "Shoulders", "Biceps", "Triceps", "Abs", "Calves"]
+    muscles = ["chest", "lats", "quads", "side_delts", "biceps", "triceps", "abs", "calves"]
+    cyc = [
+        template_from_muscles(f"custom_{i}", n, [m])
+        for i, (n, m) in enumerate(zip(names, muscles, strict=True))
+    ]
+    c = ctx(training_days=(0, 1, 2, 3, 4, 5))
+    history: dict[date, Trained] = {}
+    seen = []
+    day = MONDAY
+    for _ in range(10):
+        w = schedule(
+            c, cyc, EXERCISES, start=day, days=1, today=day, started_on=MONDAY, trained=history
+        )
+        d = w[0]
+        if d.status == "planned":
+            seen.append(d.session_name)
+            history[day] = Trained(day, d.session_key, d.session_name, d.focus, tuple(d.exercises))
+        day += timedelta(days=1)
+    assert seen[:8] == names  # in order, one per training day, all eight
 
 
 # ---------------------------------------------------------------- time
@@ -246,59 +380,15 @@ def test_time_boxed_session_keeps_main_lifts() -> None:
 
 @given(minutes=st.integers(min_value=20, max_value=120))
 def test_trim_always_fits(minutes: int) -> None:
-    day = planned(week(ctx(session_minutes=120), "ulppl" if False else "upper_lower"))[0]
+    day = planned(week(ctx(session_minutes=120), "upper_lower"))[0]
     assert estimate_minutes(trim_to_minutes(day.exercises, minutes)) <= minutes
 
 
-# ---------------------------------------------------------------- skips and swaps
-
-
-def test_skipped_session_moves_to_a_later_day() -> None:
-    c = ctx(training_days=(0, 2, 4, 5))  # upper/lower on 4 days, Thu and Sun off
-    w = week(c, "upper_lower", overrides={MONDAY: Override("skip")}, today=MONDAY)
-    assert w.days[0].status == "skipped"
-    assert [d.session_key for d in planned(w)] == ["upper_a", "lower_a", "upper_b"] or len(
-        planned(w)
-    ) == 3
-    assert any("moved later" in n or "Not enough days" in n for n in w.notes)
-    assert check_week(w, c, LIB) == []
-
-
-def test_skip_never_adds_sessions_on_rest_days_or_doubles_up() -> None:
-    c = ctx(training_days=(0, 2, 4))
-    w = week(c, "ppl", overrides={MONDAY: Override("skip")}, today=MONDAY)
-    trained = [d.date.weekday() for d in planned(w)]
-    assert trained == [2, 4]  # still only the user's days, one session each
-
-
-def test_swap_today_to_another_session() -> None:
-    c = ctx(training_days=(0, 2, 4))
-    w = week(c, "ppl", overrides={MONDAY: Override("swap", session_key="legs")}, today=MONDAY)
-    assert w.days[0].session_key == "legs" and w.days[0].swapped
-    # Push and pull still happen later in the week.
-    assert sorted(d.session_key for d in planned(w)[1:]) == ["pull", "push"]
-
-
-def test_swap_then_skip_doesnt_ask_for_a_session_already_done() -> None:
-    c = ctx(training_days=(0, 2, 3, 4))  # upper/lower: Mon U_A, Wed L_A, Thu U_B, Fri L_B
-    overrides = {
-        MONDAY: Override("swap", session_key="lower_a"),  # did Lower A on Monday instead
-        MONDAY + timedelta(days=2): Override("skip"),  # then skipped Wednesday (was Lower A)
-    }
-    w = week(c, "upper_lower", overrides=overrides, today=MONDAY + timedelta(days=2))
-    assert all("Lower A" not in n for n in w.notes)  # Lower A was already done
-    assert check_week(w, c, LIB) == []
-
-
 def test_freestyle_swap_builds_a_session_for_chosen_muscles() -> None:
-    c = ctx()
     o = Override("swap", muscles=("chest", "biceps"))
-    w = week(c, "full_body", overrides={MONDAY: o}, today=MONDAY)
-    day = w.days[0]
+    day = week(ctx(), "full_body", overrides={MONDAY: o})[0]
     assert day.session_name == "Your pick"
-    trained = {m for e in day.exercises for m in e.primary}
-    assert {"chest", "biceps"} <= trained
-    assert check_week(w, c, LIB) == []
+    assert {"chest", "biceps"} <= {m for e in day.exercises for m in e.primary}
 
 
 def test_template_from_muscles_covers_every_muscle() -> None:
@@ -313,8 +403,8 @@ SPLIT_IDS = sorted(SPLITS)
 MUSCLES = sorted(MUSCLE_PATTERNS)
 
 
-# CI checks 3,000 generated weeks per run. For a thorough run, raise it:
-#   PLANNER_EXAMPLES=25000 pytest tests/test_planner.py -k no_generated_week
+# CI checks 3,000 generated schedules per run. For a thorough run, raise it:
+#   PLANNER_EXAMPLES=25000 pytest tests/test_planner.py -k no_generated
 PLANNER_EXAMPLES = int(os.environ.get("PLANNER_EXAMPLES", "3000"))
 
 
@@ -339,98 +429,155 @@ def scenarios(draw):
         hidden=draw(st.frozensets(st.sampled_from(sorted(LIB)), max_size=8)),
         exercises_per_session=draw(st.one_of(st.none(), st.integers(3, 10))),
         favorite_share=draw(st.one_of(st.none(), st.integers(0, 100))),
+        sets_per_exercise=draw(st.one_of(st.none(), st.integers(1, 6))),
     )
     if draw(st.booleans()):
         cyc = cycle(draw(st.sampled_from(SPLIT_IDS)))
-    else:  # a custom split: 1-4 sessions of 1-4 muscles each
+    elif draw(st.booleans()):  # your own split: 1-10 sessions of 1-4 muscles each
         cyc = [
             template_from_muscles(
                 f"custom_{i}",
                 f"Day {i}",
                 draw(st.lists(st.sampled_from(MUSCLES), min_size=1, max_size=4, unique=True)),
             )
-            for i in range(draw(st.integers(1, 4)))
+            for i in range(draw(st.integers(1, 10)))
         ]
-    overrides = {}
-    for wd in draw(st.sets(st.integers(0, 6), max_size=3)):
-        if draw(st.booleans()):
-            overrides[MONDAY + timedelta(days=wd)] = Override("skip")
-        elif draw(st.booleans()):
-            overrides[MONDAY + timedelta(days=wd)] = Override(
-                "swap", session_key=draw(st.sampled_from([t.key for t in cyc]))
+    else:  # a ready-made split with muscles added to its sessions
+        base = cycle(draw(st.sampled_from(SPLIT_IDS)))
+        cyc = [
+            template_with_extras(
+                t, f"custom_{i}", t.name, draw(st.lists(st.sampled_from(MUSCLES), max_size=2))
             )
+            for i, t in enumerate(base)
+        ]
+    today = MONDAY + timedelta(days=draw(st.integers(0, 6)))
+    # History: some days before today were trained, with sessions from the split.
+    trained = {}
+    for back in draw(st.sets(st.integers(1, 13), max_size=6)):
+        d = today - timedelta(days=back)
+        t = draw(st.sampled_from(cyc))
+        exercises = draw(st.lists(st.sampled_from(EXERCISES), max_size=4, unique=True))
+        trained[d] = Trained(
+            d,
+            t.key,
+            t.name,
+            t.focus,
+            tuple(PlannedExercise_like(e) for e in exercises),
+        )
+    overrides = {}
+    for offset in draw(st.sets(st.integers(0, 6), max_size=3)):
+        d = today + timedelta(days=offset)
+        if draw(st.booleans()):
+            overrides[d] = Override("skip")
+        elif draw(st.booleans()):
+            overrides[d] = Override("swap", session_key=draw(st.sampled_from([t.key for t in cyc])))
         else:
-            overrides[MONDAY + timedelta(days=wd)] = Override(
+            overrides[d] = Override(
                 "swap",
                 muscles=tuple(
                     draw(st.lists(st.sampled_from(MUSCLES), min_size=1, max_size=3, unique=True))
                 ),
             )
-    today = MONDAY + timedelta(days=draw(st.integers(0, 6)))
-    previous_hard = draw(st.frozensets(st.sampled_from(MUSCLES), max_size=5))
-    return c, cyc, overrides, today, previous_hard, draw(st.integers(0, 20))
+    started_on = MONDAY - timedelta(weeks=draw(st.integers(0, 20)))
+    return c, cyc, trained, overrides, today, started_on
+
+
+def PlannedExercise_like(e):  # noqa: N802 - a logged exercise, as history stores it
+    from app.engine.planner import PlannedExercise
+
+    return PlannedExercise(e.id, e.name, e.kind, e.primary, e.secondary, 3, (8, 12), 2, 90)
 
 
 @settings(
     max_examples=PLANNER_EXAMPLES, deadline=None, suppress_health_check=[HealthCheck.too_slow]
 )
 @given(scenarios())
-def test_no_generated_week_ever_breaks_a_rule(scenario) -> None:
+def test_no_generated_schedule_ever_breaks_a_rule(scenario) -> None:
     """The headline property: across thousands of random people, gyms, injuries,
-    splits, skips and swaps, every rule holds. Recovery is never violated."""
-    c, cyc, overrides, today, previous_hard, week_index = scenario
-    w = plan_week(
+    splits, history, skips and swaps, every rule holds, and history never moves."""
+    c, cyc, trained, overrides, today, started_on = scenario
+    start = today - timedelta(days=7)
+    days = schedule(
         c,
         cyc,
         EXERCISES,
-        week_start=MONDAY,
-        week_index=week_index,
-        overrides=overrides,
+        start=start,
+        days=21,
         today=today,
-        previous_hard=previous_hard,
+        started_on=started_on,
+        trained=trained,
+        overrides=overrides,
     )
-    assert check_week(w, c, LIB, previous_hard) == []
-    assert len(w.days) == 7
-    # Never cram: only the user's own days are trained, at most one session each.
-    for d in w.days:
-        if d.status == "planned":
-            assert d.date.weekday() in c.training_days
-    assert sum(d.status == "planned" for d in w.days) <= len(c.training_days)
-    assert max((run for run in _runs(w)), default=0) <= MAX_CONSECUTIVE_DAYS[c.experience]
+    assert len(days) == 21
+    previous = trained.get(start - timedelta(days=1))
+    previous_hard = hard_muscles(previous.exercises) if previous else frozenset()
+    assert check_days(days, c, LIB, previous_hard) == [] or _only_history_runs(days, c)
+    for d in days:
+        if d.date < today:  # history: exactly what was trained, or nothing
+            t = trained.get(d.date)
+            assert (d.status, d.session_key) == (("done", t.session_key) if t else ("rest", None))
+        elif d.status == "planned" and not d.swapped:
+            assert d.date.weekday() in c.training_days  # only your own days
+            if c.exercises_per_session is not None:
+                # As many as you asked for, unless the gym can't fill them.
+                assert len(d.exercises) <= c.exercises_per_session
 
 
-def _runs(w):
-    run = 0
-    for d in w.days:
-        run = run + 1 if d.status == "planned" else 0
-        yield run
+def _only_history_runs(days, c) -> bool:
+    """History can hold more days in a row than the plan would choose; that's yours.
+    Every other rule must still hold."""
+    problems = check_days(days, c, LIB)
+    return all("training days in a row" in p or "two days in a row" in p for p in problems) and all(
+        _clash_involves_history(days, p) for p in problems if "two days in a row" in p
+    )
+
+
+def _clash_involves_history(days, problem: str) -> bool:
+    day = date.fromisoformat(problem.split(":")[0])
+    prev = next(d for d in days if d.date == day - timedelta(days=1))
+    return prev.status == "done"
 
 
 @settings(max_examples=300, deadline=None)
 @given(scenarios())
 def test_planning_is_deterministic(scenario) -> None:
-    c, cyc, overrides, today, previous_hard, week_index = scenario
+    c, cyc, trained, overrides, today, started_on = scenario
     kw = dict(
-        week_start=MONDAY,
-        week_index=week_index,
-        overrides=overrides,
+        start=today,
+        days=14,
         today=today,
-        previous_hard=previous_hard,
+        started_on=started_on,
+        trained=trained,
+        overrides=overrides,
     )
-    a = plan_week(c, cyc, EXERCISES, **kw)
-    b = plan_week(c, cyc, EXERCISES, **kw)
-    assert [(d.session_key, [(e.exercise_id, e.sets) for e in d.exercises]) for d in a.days] == [
-        (d.session_key, [(e.exercise_id, e.sets) for e in d.exercises]) for d in b.days
+    a = schedule(c, cyc, EXERCISES, **kw)
+    b = schedule(c, cyc, EXERCISES, **kw)
+    assert [(d.session_key, [(e.exercise_id, e.sets) for e in d.exercises]) for d in a] == [
+        (d.session_key, [(e.exercise_id, e.sets) for e in d.exercises]) for d in b
     ]
 
 
 @settings(max_examples=300, deadline=None)
 @given(scenarios())
-def test_skipping_a_day_never_increases_weekly_volume_beyond_targets(scenario) -> None:
-    c, cyc, _, today, _, week_index = scenario
-    skip = {MONDAY + timedelta(days=c.training_days[0]): Override("skip")}
-    w = plan_week(
-        c, cyc, EXERCISES, week_start=MONDAY, week_index=week_index, overrides=skip, today=MONDAY
+def test_changing_today_never_changes_the_past(scenario) -> None:
+    """Whatever you do today (skip, swap, nothing), every earlier day reads the same."""
+    c, cyc, trained, _, today, started_on = scenario
+    start = today - timedelta(days=13)
+    base = schedule(
+        c, cyc, EXERCISES, start=start, days=14, today=today, started_on=started_on, trained=trained
     )
-    assert check_week(w, c, LIB) == []
-    assert week_volume(w.days) is not None
+    for o in (Override("skip"), Override("swap", session_key=cyc[-1].key)):
+        changed = schedule(
+            c,
+            cyc,
+            EXERCISES,
+            start=start,
+            days=14,
+            today=today,
+            started_on=started_on,
+            trained=trained,
+            overrides={today: o},
+        )
+        assert [(d.status, d.session_key) for d in changed[:-1]] == [
+            (d.status, d.session_key) for d in base[:-1]
+        ]

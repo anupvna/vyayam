@@ -215,7 +215,11 @@ async def test_plan_preferences(make_user: UserFactory) -> None:
     me = await make_user("a@example.com")
     await _ready(me)
     prefs = (await me.get("/api/plan/preferences")).json()
-    assert prefs == {"exercises_per_session": None, "favorite_share": None}
+    assert prefs == {
+        "exercises_per_session": None,
+        "favorite_share": None,
+        "sets_per_exercise": None,
+    }
     default = len(await _ids(me))
     resp = await me.put("/api/plan/preferences", json={"exercises_per_session": 3})
     assert resp.status_code == 200
@@ -223,21 +227,16 @@ async def test_plan_preferences(make_user: UserFactory) -> None:
     bad = {"exercises_per_session": 30, "favorite_share": 120}
     assert (await me.put("/api/plan/preferences", json=bad)).status_code == 422
     resp = await me.put("/api/plan/preferences", json={"favorite_share": 60})
-    assert resp.json() == {"exercises_per_session": None, "favorite_share": 60}
+    assert resp.json() == {
+        "exercises_per_session": None,
+        "favorite_share": 60,
+        "sets_per_exercise": None,
+    }
     assert len(await _ids(me)) == default
-
-
-async def test_alternatives_for_the_whole_day(make_user: UserFactory) -> None:
-    me = await make_user("a@example.com")
-    await _ready(me)
-    ids = await _ids(me)
-    resp = await me.get(f"/api/exercises/for-day/{MONDAY}?today={MONDAY}")
-    assert resp.status_code == 200
-    options = resp.json()
-    assert list(options) == ids
-    for ex_id, alts in options.items():
-        assert alts and len(alts) <= 8
-        assert not {a["id"] for a in alts} & set(ids)  # nothing already in the workout
-        assert LIB[alts[0]["id"]].pattern == LIB[ex_id].pattern  # same movement first
-    detail = (await me.get(f"/api/exercises/{ids[0]}")).json()
-    assert 3 < len(detail["alternatives"]) <= 8  # the full list, not just three
+    # The same number of sets for every exercise, and as many exercises as asked for,
+    # even when that runs past the time: sets get cut, never exercises.
+    both = {"exercises_per_session": 8, "sets_per_exercise": 4}
+    assert (await me.put("/api/plan/preferences", json=both)).status_code == 200
+    day = (await me.get(f"/api/plan/today?today={MONDAY}")).json()
+    assert len(day["exercises"]) == 8
+    assert all(2 <= e["sets"] <= 4 for e in day["exercises"])

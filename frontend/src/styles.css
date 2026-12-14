@@ -677,57 +677,6 @@ textarea:focus {
   gap: 0.9rem;
 }
 
-.today-day {
-  font-family: var(--display);
-  font-size: 2.6rem;
-  line-height: 1;
-}
-
-.today-state {
-  color: var(--brass);
-  font-weight: 600;
-  margin-top: 0.45rem;
-}
-
-.week {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 0.35rem;
-  text-align: center;
-}
-
-.week div,
-.week a {
-  display: grid;
-  justify-items: center;
-  gap: 0.35rem;
-  font-size: 0.75rem;
-  color: var(--faint);
-  font-weight: 600;
-}
-
-.week i {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: 1.5px solid var(--line);
-}
-
-.week .train i {
-  background: var(--brass-wash);
-  border-color: var(--brass);
-}
-
-.week .is-today {
-  color: var(--ivory);
-}
-
-.week .is-today i {
-  box-shadow:
-    0 0 0 3px var(--surface),
-    0 0 0 4.5px var(--ivory);
-}
-
 .stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -766,13 +715,6 @@ textarea:focus {
   color: var(--muted);
   font-size: 0.85rem;
   font-weight: 600;
-}
-
-.gym-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
 }
 
 .gym-card[data-active="true"] {
@@ -819,54 +761,6 @@ input[type="search"] {
 
 .scroll-row .pill {
   flex: 0 0 auto;
-}
-
-.ex-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.5rem;
-}
-
-.ex-row {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  padding: 0.7rem 0.85rem;
-  border-radius: 16px;
-  background: var(--surface);
-  color: var(--ivory);
-  text-decoration: none;
-}
-
-.ex-row.dim {
-  opacity: 0.55;
-}
-
-.ex-art {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 13px;
-  background: var(--raised);
-  color: var(--brass);
-}
-
-.ex-text {
-  display: grid;
-  gap: 0.1rem;
-  min-width: 0;
-}
-
-.ex-text strong {
-  font-weight: 600;
-}
-
-.ex-text small {
-  color: var(--muted);
 }
 
 .star {
@@ -919,12 +813,6 @@ input[type="search"] {
   font-family: var(--sans);
 }
 
-.mm-legend {
-  justify-self: stretch;
-  display: grid;
-  gap: 0.3rem;
-}
-
 .dot {
   display: inline-block;
   width: 10px;
@@ -956,11 +844,6 @@ input[type="search"] {
   gap: 0.75rem;
 }
 
-.need .ex-art {
-  width: 40px;
-  height: 40px;
-}
-
 .how ul,
 .how ol {
   margin: 0;
@@ -990,15 +873,6 @@ input[type="search"] {
 .stack-tight {
   display: grid;
   gap: 0.6rem;
-}
-
-.week a {
-  text-decoration: none;
-}
-
-.week .skipped i {
-  border-style: dashed;
-  border-color: var(--sindoor);
 }
 
 /* ---------- workout ---------- */
@@ -1049,11 +923,6 @@ input[type="search"] {
   color: var(--muted);
 }
 
-.time-row {
-  display: grid;
-  gap: 0.4rem;
-}
-
 .change-panel {
   display: grid;
   gap: 0.75rem;
@@ -1101,40 +970,6 @@ input[type="search"] {
   cursor: default;
 }
 
-.day-date {
-  display: grid;
-  width: 6.2rem;
-}
-
-.day-date small {
-  color: var(--faint);
-}
-
-.day-title {
-  display: grid;
-  font-weight: 600;
-}
-
-.day-title small {
-  color: var(--muted);
-  font-weight: 450;
-}
-
-.day.rest .day-title,
-.day.skipped .day-title {
-  color: var(--faint);
-}
-
-.day-title .changed {
-  color: var(--brass);
-}
-
-.day-body {
-  display: grid;
-  gap: 0.6rem;
-  padding: 0 1rem 1rem;
-}
-
 /* ---------- split chooser ---------- */
 
 .split-choice strong {
@@ -1151,10 +986,6 @@ input[type="search"] {
 
 .split-choice .fit {
   color: var(--brass);
-}
-
-.custom-session input {
-  font-weight: 600;
 }
 
 /* ---------- check-in ---------- */
@@ -1226,37 +1057,6 @@ input[type="search"] {
 
 /* ---------- set logger ---------- */
 
-.logger {
-  border-radius: 16px;
-  background: var(--raised);
-  overflow: hidden;
-}
-
-.logger.done {
-  opacity: 0.75;
-}
-
-.logger.done .workout-sets {
-  color: var(--ok);
-}
-
-.logger-head {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.2rem 0.75rem;
-  text-align: left;
-  padding: 0.85rem 0.95rem;
-  border-radius: 0;
-  min-height: 0;
-}
-
-.logger-body {
-  display: grid;
-  gap: 0.75rem;
-  padding: 0 0.95rem 0.95rem;
-}
-
 .target {
   display: grid;
   gap: 0.15rem;
@@ -1322,27 +1122,7 @@ input[type="search"] {
   min-height: 52px;
 }
 
-.target .last-time {
-  color: var(--ivory);
-  opacity: 0.85;
-}
-
 /* Today's number of sets for one exercise. */
-.set-count {
-  display: grid;
-  grid-template-columns: auto auto;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.2rem 0.75rem;
-}
-
-.set-count > small {
-  grid-column: 1 / -1;
-}
-
-.set-count > small:empty {
-  display: none;
-}
 
 .stepper {
   display: inline-flex;
@@ -1372,13 +1152,6 @@ input[type="search"] {
   text-align: center;
   font-family: var(--display);
   font-size: 1.15rem;
-}
-
-.logger .set-entry .hint {
-  display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* ---------- rest timer and toast ---------- */
@@ -1445,17 +1218,6 @@ input[type="search"] {
   to {
     transform: translateY(0);
   }
-}
-
-.week .done i {
-  background: var(--brass);
-  border-color: var(--brass);
-  color: var(--on-accent);
-  display: grid;
-  place-items: center;
-  font-style: normal;
-  font-size: 0.9rem;
-  font-weight: 700;
 }
 
 /* ---------- progress ---------- */
@@ -2005,8 +1767,8 @@ figcaption {
 
 @keyframes typing {
   0%,
-  60%,
-  100% {
+60%,
+100% {
     opacity: 0.25;
   }
   30% {
@@ -2105,14 +1867,6 @@ figcaption {
 
 /* ---------- cardio, mat work and the activity log ---------- */
 
-.place-row {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 0.75rem;
-  font-weight: 450;
-}
-
 .extra {
   display: grid;
   gap: 0.35rem;
@@ -2190,20 +1944,6 @@ figcaption {
   color: var(--muted);
 }
 
-.cardio-bar {
-  height: 8px;
-  border-radius: 4px;
-  background: var(--raised);
-  overflow: hidden;
-}
-
-.cardio-bar span {
-  display: block;
-  height: 100%;
-  border-radius: 4px;
-  background: var(--brass);
-}
-
 .activity-list {
   list-style: none;
   margin: 0;
@@ -2234,19 +1974,6 @@ figcaption {
 .activity-list small {
   color: var(--muted);
   font-weight: 450;
-}
-
-.icon-btn {
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--muted);
-  font-size: 1.1rem;
-  line-height: 1;
-  cursor: pointer;
 }
 
 .activity-form {
@@ -2430,51 +2157,7 @@ figcaption {
   gap: 0.25rem;
 }
 
-.logger-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem 1.1rem;
-}
-
-.day-edits {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-}
-
 /* Time at the gym. */
-.gym-timer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  padding: 0.7rem 0.9rem;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-}
-
-.gym-timer.on {
-  border-color: var(--brass);
-  background: var(--brass-wash);
-}
-
-.gym-timer b {
-  color: var(--brass-bright);
-  font-weight: 650;
-}
-
-.gym-timer-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-}
-
-.gym-timer .error {
-  flex-basis: 100%;
-  margin: 0;
-}
 
 /* "Done, log [5] min" */
 .log-minutes {
@@ -2526,49 +2209,7 @@ figcaption {
   font-size: 1.1rem;
 }
 
-.add-own {
-  justify-self: start;
-}
-
 /* Exercise card: minimal. Last time, the sets, and two buttons. */
-.logger .last-time {
-  margin: 0;
-  font-size: 0.86rem;
-  color: var(--muted);
-}
-
-.logger-foot {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
-  margin-top: 0.15rem;
-}
-
-.foot-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 40px;
-  padding: 0 0.6rem;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: transparent;
-  color: var(--ivory);
-  font: inherit;
-  font-size: 0.9rem;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.foot-btn:hover:not(:disabled) {
-  border-color: var(--brass);
-  color: var(--brass-bright);
-}
-
-.foot-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
 
 /* The workout list's heading, with Edit on the right. */
 .workout-head {
@@ -2587,12 +2228,6 @@ figcaption {
   gap: 0.6rem;
 }
 
-.small-btn {
-  min-height: 36px;
-  padding: 0 1rem;
-  font-size: 0.92rem;
-}
-
 /* Editing the day's exercises. */
 .day-editor {
   display: grid;
@@ -2601,60 +2236,6 @@ figcaption {
 
 .day-editor > p {
   margin: 0;
-}
-
-.edit-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0.6rem;
-}
-
-.edit-item {
-  display: grid;
-  gap: 0.55rem;
-  padding: 0.8rem 0.9rem;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--surface);
-}
-
-.edit-item-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.8rem;
-}
-
-.icon-btn {
-  width: 34px;
-  height: 34px;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-.icon-btn:hover:not(:disabled) {
-  color: var(--ivory);
-  border-color: var(--ivory);
-}
-
-.alt-chips {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 0.4rem;
-  overflow-x: auto;
-  margin: 0 -0.9rem;
-  padding: 0 0.9rem 0.2rem;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-
-.alt-chips::-webkit-scrollbar {
-  display: none;
 }
 
 .chip {
@@ -2703,22 +2284,6 @@ figcaption {
 }
 
 /* How to do it, opened from today's workout. */
-.today-card {
-  display: grid;
-  gap: 0.45rem;
-  border-color: var(--brass);
-}
-
-.today-card h2,
-.today-card p {
-  margin: 0;
-}
-
-.today-target {
-  font-family: var(--display);
-  font-size: 1.35rem;
-  color: var(--brass-bright);
-}
 
 .button-link {
   display: inline-flex;
@@ -2732,19 +2297,6 @@ figcaption {
   color: var(--brass-bright);
   text-decoration: none;
   font-weight: 600;
-}
-
-.alt-row {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.use-btn {
-  min-height: 38px;
-  padding: 0 0.9rem;
-  font-size: 0.88rem;
 }
 
 /* Warm-up: heading, text, then the minutes and the button on their own row. */

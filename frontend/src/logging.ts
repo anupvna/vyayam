@@ -16,9 +16,9 @@ export function formatWeight(kg: number, u: UnitSystem): string {
   return kg === 0 ? "Bodyweight" : `${toDisplay(kg, u)} ${unitLabel(u)}`;
 }
 
-/** Pre-fill the next set: repeat the last logged set, else the target. If last time used a
- * different weight on each set (40, 45, 50) and the target keeps the same weight, set N
- * starts from last time's set N, so a pyramid doesn't have to be retyped. */
+/** Pre-fill a set: exactly what you did in the same set last time (set 1 from set 1,
+ * set 2 from set 2), so nothing goes up by itself. Past last time's sets, or the first
+ * time, it repeats the set above, and the very first set starts from the plan. */
 export function nextSetDefaults(
   target: Target,
   logged: LoggedSet[],
@@ -26,13 +26,17 @@ export function nextSetDefaults(
   last?: LastSession | null,
 ): { weight: string; reps: string } {
   const show = (kg: number) => (kg ? String(toDisplay(kg, u)) : "");
-  const before = last?.sets[logged.length];
-  const pyramid = !!last && new Set(last.sets.map((s) => s.weight_kg)).size > 1;
-  if (pyramid && before && (target.change === "hold" || target.change === "more_reps"))
-    return { weight: show(before.weight_kg), reps: String(target.reps) };
+  const same = last?.sets[logged.length];
+  if (same) return { weight: show(same.weight_kg), reps: String(same.reps) };
   const prev = logged[logged.length - 1];
   if (prev) return { weight: show(prev.weight_kg), reps: String(prev.reps) };
   return { weight: show(target.weight_kg ?? 0), reps: String(target.reps) };
+}
+
+/** A nudge, never a change: shown when last time hit the top of the rep range. */
+export function goUpHint(target: Target, u: UnitSystem, load?: Load): string | null {
+  if (target.change !== "increase" || target.weight_kg === null) return null;
+  return `You hit the top of the range last time. Ready to go up? Try ${formatWeight(target.weight_kg, u)}${load === "dumbbell" ? " each" : ""}.`;
 }
 
 export const isBarbell = (load: Load | undefined) => load === "barbell_lower" || load === "barbell_upper";

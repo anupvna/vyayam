@@ -23,6 +23,7 @@ from app.api import (
     exercises,
     gyms,
     health,
+    history,
     plan,
     profile,
     stats,
@@ -66,6 +67,7 @@ def create_app(*, use_lifespan: bool = True, frontend_dist: Path | None = None) 
         stats,
         coach,
         activities,
+        history,
     ):
         app.include_router(module.router, prefix="/api")
 

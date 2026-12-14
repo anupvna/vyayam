@@ -1,41 +1,41 @@
-"""The planner: turns a profile, a split and a gym into a week of workouts.
+"""The planner: turns a profile, a split, a gym and what you've trained so far into
+your upcoming workouts.
 
 Everything here is a pure function (no database, no clock, no randomness), so the
 same inputs always give the same plan, and the rules can be checked by
-property-based tests across thousands of generated weeks.
+property-based tests across thousands of generated schedules.
 
-The rules the planner guarantees (see `check_week`):
-  1. Recovery: no muscle is trained hard on two calendar days in a row. A muscle that
-     still needs rest is trained "light" (at most 2 easy sets) or not at all.
-  2. Rest: at least one full rest day a week, and no more training days in a row
-     than the experience level allows.
-  3. Volume: each muscle's weekly sets stay at or below its upper target, and no
-     single session gives one muscle more than 10 sets.
-  4. Time: every session fits the time available.
-  5. Safety: every exercise is doable with the gym's equipment, doesn't load an
-     injured area, and isn't one the user hid.
+How the schedule works (`schedule`):
+  - Days you trained are history. They show what you did and never change.
+  - Your split is a cycle of sessions, done in order. The next session is the first
+    one you haven't done in the current round; once all are done, a new round starts.
+    Doing a different session than planned (a swap) counts that one as done, so the
+    one you were due still comes next. Skipping a day just means the session waits.
+  - Training days come from the weekdays you picked. A rest day stays a rest day
+    unless you choose to train on it.
 
-How a week is built (`plan_week`):
-  assign sessions to training days -> apply skips/swaps (re-plan the rest of the
-  week) -> pick exercises for each slot -> prescribe sets/reps/effort -> balance
-  weekly volume -> enforce recovery -> fit each session to the time available.
+The rules the planner guarantees (see `check_days`):
+  1. Recovery: a planned session never trains a muscle hard the day after it was
+     trained hard. Where the cycle leaves no choice, those exercises are made light
+     (at most 2 easy sets). A session you picked yourself is left as you picked it.
+  2. Rest: at least one rest day a week, and no more training days in a row than
+     the experience level allows.
+  3. Volume: no single session gives one muscle more than 10 hard sets.
+  4. Time: every planned session fits the time available, unless you asked for more
+     exercises than fit, in which case sets are cut (to 2) before any exercise is.
+  5. Your choices: the number of exercises and sets you asked for is what you get.
+  6. Safety: every exercise is doable with the gym's equipment, doesn't load an
+     injured area, and isn't one you hid.
 """
 
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
-from itertools import combinations, permutations
 from math import ceil
 from typing import Literal
 
 from app.engine.alternatives import is_available, is_safe
-from app.engine.splits import (
-    MAJOR_MUSCLES,
-    MUSCLE_PATTERNS,
-    SessionTemplate,
-    Slot,
-    template_from_muscles,
-)
+from app.engine.splits import MAJOR_MUSCLES, MUSCLE_PATTERNS, SessionTemplate, Slot
 from app.library import Exercise
 
 # ---------------------------------------------------------------- constants
@@ -45,53 +45,30 @@ WORK_SECONDS_PER_SET = 40
 MAX_SETS_PER_MUSCLE_PER_SESSION = 10
 LIGHT_MAX_SETS = 2
 LIGHT_RIR = 4  # "reps in reserve": 4 means stop well short of failure
+MIN_SETS_WHEN_SHORT = 2  # time-boxing never cuts an exercise below this
 
 RIR_BY_EXPERIENCE = {"beginner": 3, "intermediate": 2, "advanced": 1}
 MAX_CONSECUTIVE_DAYS = {"beginner": 4, "intermediate": 6, "advanced": 6}
 DELOAD_EVERY_WEEKS = {"beginner": 6, "intermediate": 5, "advanced": 5}
 PREFERRED_DIFFICULTY = {"beginner": 1, "intermediate": 2, "advanced": 2}
 
-# Weekly hard-set targets (low, high). A set counts fully for an exercise's primary
-# muscles and half for its secondary muscles.
+# Weekly hard-set targets (low, high), for the progress screen. A set counts fully for an
+# exercise's primary muscles and half for its secondary muscles.
 WEEKLY_TARGETS = {
     "beginner": {"major": (6, 12), "minor": (3, 8)},
     "intermediate": {"major": (10, 16), "minor": (6, 12)},
     "advanced": {"major": (12, 20), "minor": (8, 14)},
 }
-# Muscles worth topping up directly when under target; the rest (forearms, lower
-# back, traps...) get plenty of indirect work.
-TOP_UP = frozenset(
-    {
-        "chest",
-        "lats",
-        "upper_back",
-        "quads",
-        "glutes",
-        "hamstrings",
-        "front_delts",
-        "biceps",
-        "triceps",
-        "side_delts",
-        "rear_delts",
-        "calves",
-        "abs",
-    }
-)
-# With a favourites share set, the other exercises change every few weeks: long enough
-# to progress on them, short enough for variety.
-ROTATE_EVERY_WEEKS = 4
-
-LIGHT_GEAR = frozenset({"resistance_bands", "suspension_trainer"})
-
 ALL_MUSCLES = (
     "chest front_delts side_delts rear_delts lats upper_back traps biceps triceps forearms "
     "abs obliques lower_back glutes quads hamstrings adductors calves"
 ).split()
 
+# With a favourites share set, the other exercises change every few weeks: long enough
+# to progress on them, short enough for variety.
+ROTATE_EVERY_WEEKS = 4
 
-def target_range(muscle: str, experience: str) -> tuple[int, int]:
-    group = "major" if muscle in MAJOR_MUSCLES else "minor"
-    return WEEKLY_TARGETS[experience][group]
+LIGHT_GEAR = frozenset({"resistance_bands", "suspension_trainer"})
 
 
 # ---------------------------------------------------------------- data shapes
@@ -107,19 +84,19 @@ class PlanContext:
     injured: frozenset[str] = frozenset()
     favorites: frozenset[str] = frozenset()
     hidden: frozenset[str] = frozenset()
-    # Personal choices. None = the planner decides (the template's exercises, and a
-    # favourite always wins its slot).
+    # Personal choices. None = the planner decides.
     exercises_per_session: int | None = None  # 3 to 10
     favorite_share: int | None = None  # percent of each session from favourites
+    sets_per_exercise: int | None = None  # 1 to 6, the same for every exercise
 
 
 @dataclass(frozen=True)
 class Override:
-    """A change the user made to one day."""
+    """A change you made to one upcoming day."""
 
     action: Literal["skip", "swap"]
-    session_key: str | None = None  # swap to another session of the split...
-    muscles: tuple[str, ...] = ()  # ...or to a freestyle session for these muscles
+    session_key: str | None = None  # another session of your split...
+    muscles: tuple[str, ...] = ()  # ...or a session for the muscles you picked
 
 
 @dataclass
@@ -140,34 +117,36 @@ class PlannedExercise:
         return self.sets * (WORK_SECONDS_PER_SET + self.rest_seconds)
 
 
+@dataclass(frozen=True)
+class Trained:
+    """A day you trained: the session, and the exercises planned when you started."""
+
+    day: date
+    session_key: str
+    session_name: str
+    focus: tuple[str, ...]
+    exercises: tuple[PlannedExercise, ...]
+
+
 @dataclass
 class DayPlan:
     date: date
-    status: Literal["rest", "planned", "skipped"]
+    status: Literal["rest", "planned", "skipped", "done"]
     session_key: str | None = None
     session_name: str | None = None
     focus: tuple[str, ...] = ()
     exercises: list[PlannedExercise] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
-    swapped: bool = False
-    moved: bool = False  # session changed because of a skip or swap elsewhere
+    swapped: bool = False  # you picked this session for the day
     place: str | None = None  # training somewhere other than the active gym (places.py)
-    edited: bool = False  # the user swapped, removed or added exercises for this day
+    edited: bool = False  # you swapped, removed or added exercises for this day
+    deload: bool = False
 
     @property
     def minutes(self) -> int:
         if not self.exercises:
             return 0
         return WARMUP_MINUTES + ceil(sum(e.seconds for e in self.exercises) / 60)
-
-
-@dataclass
-class WeekPlan:
-    start: date
-    week_index: int
-    deload: bool
-    days: list[DayPlan]
-    notes: list[str] = field(default_factory=list)
 
 
 # ---------------------------------------------------------------- small helpers
@@ -177,31 +156,18 @@ def monday_of(d: date) -> date:
     return d - timedelta(days=d.weekday())
 
 
-def hard_muscles(day: DayPlan) -> frozenset[str]:
-    """Muscles this day trains hard: primary muscles of any non-light exercise."""
-    if day.status != "planned":
-        return frozenset()
-    return frozenset(m for e in day.exercises if not e.light for m in e.primary)
+def hard_muscles(exercises: list[PlannedExercise] | tuple[PlannedExercise, ...]) -> frozenset[str]:
+    """Muscles trained hard: primary muscles of any exercise that isn't light."""
+    return frozenset(m for e in exercises if not e.light for m in e.primary)
 
 
 def estimate_minutes(exercises: list[PlannedExercise]) -> int:
     return DayPlan(date.min, "planned", exercises=exercises).minutes
 
 
-def week_volume(days: list[DayPlan]) -> dict[str, float]:
-    vol: dict[str, float] = defaultdict(float)
-    for d in days:
-        for e in d.exercises:
-            for m in e.primary:
-                vol[m] += e.sets
-            for m in e.secondary:
-                vol[m] += e.sets * 0.5
-    return vol
-
-
-def session_primary_sets(day: DayPlan) -> dict[str, int]:
+def session_primary_sets(exercises: list[PlannedExercise]) -> dict[str, int]:
     sets: dict[str, int] = defaultdict(int)
-    for e in day.exercises:
+    for e in exercises:
         for m in e.primary:
             sets[m] += e.sets
     return sets
@@ -223,6 +189,21 @@ def apply_consecutive_limit(days: tuple[int, ...], experience: str) -> tuple[lis
         else:
             run = 0
     return kept, dropped
+
+
+def target_range(muscle: str, experience: str) -> tuple[int, int]:
+    group = "major" if muscle in MAJOR_MUSCLES else "minor"
+    return WEEKLY_TARGETS[experience][group]
+
+
+def week_index(day: date, started_on: date) -> int:
+    """Weeks since the split started (for deloads and exercise rotation)."""
+    return max(0, (monday_of(day) - monday_of(started_on)).days // 7)
+
+
+def is_deload_week(index: int, experience: str) -> bool:
+    every = DELOAD_EVERY_WEEKS[experience]
+    return index % every == every - 1
 
 
 # ---------------------------------------------------------------- prescriptions
@@ -357,7 +338,9 @@ def build_session(
             continue
         used.add(ex.id)
         reps, rest = prescribe(slot.kind, template.style, ctx.goal)
-        sets = slot.sets + (1 if slot.kind == "main" and ctx.experience == "advanced" else 0)
+        sets = ctx.sets_per_exercise or (
+            slot.sets + (1 if slot.kind == "main" and ctx.experience == "advanced" else 0)
+        )
         exercises.append(
             PlannedExercise(
                 exercise_id=ex.id,
@@ -382,110 +365,63 @@ def build_session(
 # ---------------------------------------------------------------- volume, recovery, time
 
 
-def _reduce_one_set(days: list[DayPlan], muscle: str, only_day: DayPlan | None = None) -> bool:
-    """Remove one set that trains `muscle`, preferring accessories, bigger sets and
-    later days. Returns False if nothing could be reduced."""
-    candidates = []
-    for di, d in enumerate(days):
-        if only_day is not None and d is not only_day:
-            continue
-        for ei, e in enumerate(d.exercises):
-            weight = 1.0 if muscle in e.primary else 0.5 if muscle in e.secondary else 0
-            if weight:
-                candidates.append((e.kind == "main", -weight, -e.sets, -di, -ei, di, ei))
-    if not candidates:
-        return False
-    *_, di, ei = min(candidates)
-    ex = days[di].exercises[ei]
-    # Accessories never drop below 2 sets (1 set isn't worth the setup time):
-    # below that they're removed. Main lifts can go down to 1 set.
-    floor = 1 if ex.kind == "main" else 2
-    if ex.sets > floor:
-        ex.sets -= 1
-    else:
-        days[di].exercises.pop(ei)
-    return True
-
-
-def cap_session_volume(day: DayPlan) -> None:
-    while True:
+def cap_session_volume(exercises: list[PlannedExercise]) -> None:
+    """No muscle gets more than 10 hard sets in one session: take sets off the
+    biggest accessory for that muscle first (never below 1)."""
+    for _ in range(200):
         over = [
-            m for m, s in session_primary_sets(day).items() if s > MAX_SETS_PER_MUSCLE_PER_SESSION
+            m
+            for m, s in session_primary_sets(exercises).items()
+            if s > MAX_SETS_PER_MUSCLE_PER_SESSION
         ]
-        if not over or not _reduce_one_set([day], over[0], only_day=day):
+        if not over:
             return
+        options = [
+            (e.kind == "main", -e.sets, -i, i)
+            for i, e in enumerate(exercises)
+            if over[0] in e.primary and e.sets > 1
+        ]
+        if not options:
+            return
+        exercises[min(options)[-1]].sets -= 1
 
 
-def balance_week_volume(days: list[DayPlan], ctx: PlanContext) -> None:
-    """Trim muscles above their weekly upper target; top up muscles below their
-    lower target with extra accessory sets, when a session has time and room."""
-    planned = [d for d in days if d.status == "planned"]
-    for _ in range(500):  # bounded loop; each pass removes one set
-        vol = week_volume(planned)
-        over = sorted(
-            (vol[m] - target_range(m, ctx.experience)[1], m)
-            for m in vol
-            if vol[m] > target_range(m, ctx.experience)[1]
-        )
-        if not over or not _reduce_one_set(planned, over[-1][1]):
-            break
-
-    for muscle in sorted(TOP_UP):
-        lo, hi = target_range(muscle, ctx.experience)
-        for d in planned:
-            for e in d.exercises:
-                if muscle not in e.primary or e.kind != "accessory" or e.sets >= 4:
-                    continue
-                vol = week_volume(planned)
-                if vol[muscle] >= lo or vol[muscle] + 1 > hi:
-                    break
-                if any(vol[m] + 1 > target_range(m, ctx.experience)[1] for m in e.primary):
-                    continue
-                if any(vol[m] + 0.5 > target_range(m, ctx.experience)[1] for m in e.secondary):
-                    continue  # a set also counts half for secondary muscles
-                session_sets = session_primary_sets(d)
-                if any(session_sets[m] + 1 > MAX_SETS_PER_MUSCLE_PER_SESSION for m in e.primary):
-                    continue
-                e.sets += 1
-                if estimate_minutes(d.exercises) > ctx.session_minutes:
-                    e.sets -= 1
+def lighten(exercises: list[PlannedExercise], yesterday: frozenset[str]) -> list[str]:
+    """Exercises for muscles trained hard yesterday become light (2 easy sets).
+    Returns their names."""
+    names = []
+    for e in exercises:
+        if set(e.primary) & yesterday and not e.light:
+            e.light, e.sets, e.rir = True, min(e.sets, LIGHT_MAX_SETS), LIGHT_RIR
+            names.append(e.name)
+    return names
 
 
-def enforce_recovery(days: list[DayPlan], previous_hard: frozenset[str]) -> None:
-    """Walk the week in date order. Any exercise whose primary muscles were trained
-    hard the day before becomes light (max 2 easy sets), so it no longer counts as
-    hard. `previous_hard` is the hard muscles of the day before the week starts."""
-    yesterday = previous_hard
-    for d in days:
-        if d.status == "planned":
-            lightened = []
-            for e in d.exercises:
-                if set(e.primary) & yesterday and not e.light:
-                    e.light = True
-                    e.sets = min(e.sets, LIGHT_MAX_SETS)
-                    e.rir = LIGHT_RIR
-                    lightened.append(e.name)
-            if lightened:
-                d.notes.append(
-                    "Trained yesterday, so kept light today: " + ", ".join(lightened) + "."
-                )
-        yesterday = hard_muscles(d)
-
-
-def trim_to_minutes(exercises: list[PlannedExercise], minutes: int) -> list[PlannedExercise]:
-    """Fit a session into `minutes`: keep main lifts, cut accessories from the end
-    (least important last), then trim main-lift sets. Returns a new list."""
+def trim_to_minutes(
+    exercises: list[PlannedExercise], minutes: int, *, keep_count: bool = False
+) -> list[PlannedExercise]:
+    """Fit a session into `minutes`: cut accessories from the end (least important
+    last), then trim main-lift sets. With `keep_count` (you chose how many exercises),
+    only sets are cut, down to 2 each, and every exercise stays. Returns a new list."""
     out = [replace(e) for e in exercises]
     while out and estimate_minutes(out) > minutes:
+        if keep_count:
+            trimmable = [i for i, e in enumerate(out) if e.sets > MIN_SETS_WHEN_SHORT]
+            if not trimmable:
+                break
+            # Accessories first, the biggest first, from the end.
+            i = min(trimmable, key=lambda i: (out[i].kind == "main", -out[i].sets, -i))
+            out[i].sets -= 1
+            continue
         accessories = [i for i, e in enumerate(out) if e.kind != "main"]
         if accessories:
             i = accessories[-1]
-            if out[i].sets > 2:
+            if out[i].sets > MIN_SETS_WHEN_SHORT:
                 out[i].sets -= 1
             else:
                 out.pop(i)
             continue
-        mains = [i for i, e in enumerate(out) if e.sets > 2]
+        mains = [i for i, e in enumerate(out) if e.sets > MIN_SETS_WHEN_SHORT]
         if mains:
             out[mains[-1]].sets -= 1
         elif len(out) > 1:
@@ -497,218 +433,229 @@ def trim_to_minutes(exercises: list[PlannedExercise], minutes: int) -> list[Plan
     return out
 
 
-# ---------------------------------------------------------------- arranging sessions
+# ---------------------------------------------------------------- the cycle
 
 
-def _template_muscles(t: SessionTemplate) -> frozenset[str]:
-    return frozenset(m for s in t.slots for m in s.muscles)
+def _majors(t: SessionTemplate) -> frozenset[str]:
+    return frozenset(m for s in t.slots if s.kind == "main" for m in s.muscles) | (
+        frozenset(t.focus) & MAJOR_MUSCLES
+    )
 
 
-def _arrange(
-    open_dates: list[date],
-    queue: list[SessionTemplate],
-    fixed: dict[date, SessionTemplate | None],
-) -> list[SessionTemplate]:
-    """Choose which queued sessions go on the open days, and in what order.
+class Rounds:
+    """Where you are in your split. A round is one pass through all its sessions."""
 
-    Score, best first: fewest back-to-back clashes of trained muscles; most big
-    muscles covered across the week; closest to the original order. Exhaustive
-    search is fine: at most 7 days and a handful of sessions.
-    """
-    k = len(open_dates)
-    if k == 0:
-        return []
-    while len(queue) < k:  # more open days than sessions: repeat from the start
-        queue = queue + queue[: k - len(queue)]
+    def __init__(self, cycle: list[SessionTemplate]) -> None:
+        self.cycle = cycle
+        self.keys = [t.key for t in cycle]
+        self.done: list[str] = []
 
-    fixed_muscles = {d: _template_muscles(t) if t else frozenset() for d, t in fixed.items()}
-    best, best_key = None, None
-    for keep in combinations(range(len(queue)), k):
-        for order in permutations(keep):
-            muscles = dict(fixed_muscles)
-            for d, qi in zip(open_dates, order, strict=True):
-                muscles[d] = _template_muscles(queue[qi])
-            clashes = sum(
-                len(muscles[d] & muscles.get(d - timedelta(days=1), frozenset())) for d in muscles
-            )
-            covered = len(frozenset().union(*muscles.values()) & MAJOR_MUSCLES)
-            displacement = sum(abs(i - qi) for i, qi in enumerate(order))
-            key = (clashes, -covered, displacement)
-            if best_key is None or key < best_key:
-                best, best_key = order, key
-    return [queue[i] for i in best]  # type: ignore[union-attr]
+    def record(self, key: str) -> None:
+        if key not in self.keys:
+            return  # a freestyle session doesn't move the split along
+        if key in self.done:  # doing one again: the round moves on
+            self.done = []
+        self.done.append(key)
+        if set(self.done) >= set(self.keys):
+            self.done = []
+
+    def owed(self) -> list[SessionTemplate]:
+        """Sessions still to do this round, in split order."""
+        return [t for t in self.cycle if t.key not in self.done]
+
+    def next_for(self, yesterday: frozenset[str]) -> SessionTemplate:
+        """The next session, unless its big muscles were trained hard yesterday and
+        another owed session isn't; then that one goes first."""
+        owed = self.owed()
+        for t in owed:
+            if not (_majors(t) & yesterday):
+                return t
+        return owed[0]
 
 
-# ---------------------------------------------------------------- the week
-
-
-def plan_week(
+def schedule(
     ctx: PlanContext,
     cycle: list[SessionTemplate],
     library: list[Exercise],
     *,
-    week_start: date,
-    week_index: int,
+    start: date,
+    days: int,
+    today: date,
+    started_on: date,
+    trained: dict[date, Trained] | None = None,
     overrides: dict[date, Override] | None = None,
-    today: date | None = None,
-    previous_hard: frozenset[str] = frozenset(),
-    force_deload: bool = False,
-) -> WeekPlan:
+    templates: dict[str, SessionTemplate] | None = None,
+    run_down: bool = False,
+) -> list[DayPlan]:
+    """Plan `days` days from `start`. Days before today show what you trained (or
+    nothing); today and later continue your split from there.
+
+    `trained` holds every day you trained since the split started (history before
+    `start` still decides where you are in the cycle). `templates` resolves a swap to
+    a session by key. `run_down` makes the current week a deload."""
+    trained = trained or {}
     overrides = overrides or {}
-    week_start = monday_of(week_start)
-    dates = [week_start + timedelta(days=i) for i in range(7)]
-    templates = {t.key: t for t in cycle}
-    notes: list[str] = []
-
-    deload_every = DELOAD_EVERY_WEEKS[ctx.experience]
-    deload = force_deload or week_index % deload_every == deload_every - 1
-    if deload:
-        notes.append(
-            "Deload week: half the sets and easier effort, so you recover and come back stronger."
-        )
-
+    templates = templates or {t.key: t for t in cycle}
+    by_key = {t.key: t for t in cycle}
+    end = start + timedelta(days=days)
     train_days, forced_rest = apply_consecutive_limit(ctx.training_days, ctx.experience)
-    for wd in forced_rest:
-        notes.append(
-            f"{dates[wd]:%A} is a rest day: more than {MAX_CONSECUTIVE_DAYS[ctx.experience]} "
-            "training days in a row slows recovery."
+
+    rounds = Rounds(cycle)
+    for d in sorted(trained):
+        if d < today:
+            rounds.record(trained[d].session_key)
+
+    out: list[DayPlan] = []
+    yesterday: frozenset[str] = frozenset()
+    first = min(start, today)
+    d = first
+    while d < end:
+        index = week_index(d, started_on)
+        deload = is_deload_week(index, ctx.experience) or (
+            run_down and monday_of(d) == monday_of(today)
         )
-
-    # 1. Base assignment: continue the cycle where last week left off.
-    start = (week_index * max(1, len(train_days))) % len(cycle)
-    base: dict[date, SessionTemplate] = {
-        dates[wd]: cycle[(start + i) % len(cycle)] for i, wd in enumerate(train_days)
-    }
-
-    # 2. Skips and swaps.
-    session: dict[date, SessionTemplate | None] = dict(base)
-    skipped: list[date] = []
-    swapped: set[date] = set()
-    queue_extra: list[SessionTemplate] = []
-    remove_from_queue: list[str] = []
-    for d in sorted(overrides):
-        if d not in base:
-            continue  # rest days stay rest days: no skipping or swapping them
-        o = overrides[d]
-        original = session.get(d)
-        if o.action == "skip":
-            skipped.append(d)
-            session[d] = None
-            if original:
-                queue_extra.append(original)
+        if d < today or d in trained:  # history
+            t = trained.get(d)
+            if t is None:
+                day = DayPlan(d, "rest")
+            else:
+                day = DayPlan(
+                    d,
+                    "done",
+                    session_key=t.session_key,
+                    session_name=t.session_name,
+                    focus=t.focus,
+                    exercises=[replace(e) for e in t.exercises],
+                    deload=deload,
+                )
+                if d >= today:
+                    rounds.record(t.session_key)
+            yesterday = hard_muscles(day.exercises)
         else:
-            chosen = (
-                templates.get(o.session_key or "")
-                if o.session_key
-                else template_from_muscles("freestyle", "Your pick", list(o.muscles))
-            )
-            if chosen is None:
-                continue
-            session[d] = chosen
-            swapped.add(d)
-            if original and original.key != chosen.key:
-                queue_extra.append(original)
-                if o.session_key:
-                    remove_from_queue.append(chosen.key)
-
-    if skipped or swapped:
-        anchor = max(skipped + list(swapped))
-        if today is not None:
-            anchor = max(anchor, today - timedelta(days=1))
-        open_dates = [
-            d for d in sorted(base) if d > anchor and d not in skipped and d not in swapped
-        ]
-        # (template, displaced?) pairs: displaced sessions came from skipped/swapped days.
-        entries = [(base[d], False) for d in open_dates] + [(t, True) for t in queue_extra]
-        # A session already trained via a swap doesn't need doing again this week,
-        # wherever it sits (a later day, or displaced by a skip). Prefer removing a
-        # displaced copy, so the regular schedule stays put.
-        for key in remove_from_queue:
-            matches = [i for i, (t, _) in enumerate(entries) if t.key == key]
-            if matches:
-                entries.pop(max(matches, key=lambda i: (entries[i][1], i)))
-        queue = [t for t, _ in entries]
-        owed = [t for t, displaced in entries if displaced]
-        fixed = {d: session.get(d) for d in dates if d not in open_dates}
-        arranged = _arrange(open_dates, queue, fixed)
-        for d, t in zip(open_dates, arranged, strict=True):
-            session[d] = t
-        placed = {t.key for t in arranged}
-        dropped = [t.name for t in owed if t.key not in placed]
-        for t in owed:
-            if t.key in placed:
-                notes.append(f"{t.name} moved later in the week.")
-        if dropped:
-            notes.append(
-                "Not enough days left for "
-                + ", ".join(dropped)
-                + " without cramming two sessions into one day. Muscles that fall short "
-                "this week get extra sets in your other sessions, where time and recovery allow."
-            )
-
-    # 3. Build each day.
-    days: list[DayPlan] = []
-    for d in dates:
-        t = session.get(d)
-        if d in skipped:
-            days.append(DayPlan(d, "skipped", notes=["Skipped."]))
-        elif t is None:
-            days.append(DayPlan(d, "rest"))
-        else:
-            exercises, day_notes = build_session(
-                t, ctx, library, deload, rotation=week_index // ROTATE_EVERY_WEEKS
-            )
-            day = DayPlan(
+            day = _plan_one(
                 d,
-                "planned",
-                session_key=t.key,
-                session_name=t.name,
-                focus=t.focus,
-                exercises=exercises,
-                notes=day_notes,
-                swapped=d in swapped,
-                moved=d in base and base[d].key != t.key and d not in swapped,
+                ctx,
+                library,
+                rounds,
+                by_key,
+                templates,
+                overrides.get(d),
+                train_days,
+                forced_rest,
+                yesterday,
+                deload,
+                index,
             )
-            cap_session_volume(day)
-            days.append(day)
+            yesterday = hard_muscles(day.exercises) if day.status == "planned" else frozenset()
+        if d >= start:
+            out.append(day)
+        d += timedelta(days=1)
+    return out
 
-    # 4. Volume, recovery, time.
-    balance_week_volume(days, ctx)
-    enforce_recovery(days, previous_hard)
-    for day in days:
-        if day.status == "planned":
-            day.exercises = trim_to_minutes(day.exercises, ctx.session_minutes)
 
-    return WeekPlan(week_start, week_index, deload, days, notes)
+def _plan_one(
+    d: date,
+    ctx: PlanContext,
+    library: list[Exercise],
+    rounds: Rounds,
+    by_key: dict[str, SessionTemplate],
+    templates: dict[str, SessionTemplate],
+    override: Override | None,
+    train_days: list[int],
+    forced_rest: list[int],
+    yesterday: frozenset[str],
+    deload: bool,
+    index: int,
+) -> DayPlan:
+    chosen = False
+    if override and override.action == "skip":
+        return DayPlan(d, "skipped", notes=["Skipped. Your next session waits for your next day."])
+    if override and override.action == "swap":
+        t = (
+            templates.get(override.session_key or "")
+            if override.session_key
+            else _freestyle(override.muscles)
+        )
+        chosen = t is not None
+    if not chosen:
+        if d.weekday() not in train_days:
+            notes = (
+                [
+                    f"Rest day: more than {MAX_CONSECUTIVE_DAYS[ctx.experience]} training days "
+                    "in a row slows recovery."
+                ]
+                if d.weekday() in forced_rest
+                else []
+            )
+            return DayPlan(d, "rest", notes=notes)
+        t = rounds.next_for(yesterday)
+    assert t is not None
+    if t.key in by_key:
+        rounds.record(t.key)
+
+    exercises, notes = build_session(t, ctx, library, deload, rotation=index // ROTATE_EVERY_WEEKS)
+    cap_session_volume(exercises)
+    clash = hard_muscles(exercises) & yesterday
+    if clash and chosen:
+        notes.append("You trained some of these muscles yesterday. Go easier if they're sore.")
+    elif clash:
+        names = lighten(exercises, yesterday)
+        notes.append("Trained yesterday, so kept light today: " + ", ".join(names) + ".")
+    exercises = trim_to_minutes(
+        exercises, ctx.session_minutes, keep_count=ctx.exercises_per_session is not None
+    )
+    if deload:
+        notes.insert(
+            0, "Deload: fewer sets and easier effort, so you recover and come back stronger."
+        )
+    return DayPlan(
+        d,
+        "planned",
+        session_key=t.key,
+        session_name=t.name,
+        focus=t.focus,
+        exercises=exercises,
+        notes=notes,
+        swapped=chosen,
+        deload=deload,
+    )
+
+
+def _freestyle(muscles: tuple[str, ...]) -> SessionTemplate | None:
+    from app.engine.splits import template_from_muscles
+
+    return template_from_muscles("freestyle", "Your pick", list(muscles)) if muscles else None
 
 
 # ---------------------------------------------------------------- checking
 
 
-def check_week(
-    week: WeekPlan,
+def check_days(
+    days: list[DayPlan],
     ctx: PlanContext,
     library: dict[str, Exercise],
     previous_hard: frozenset[str] = frozenset(),
 ) -> list[str]:
-    """Every rule the planner promises. Returns the violations (empty = valid).
-    Used by the tests, and later to validate the AI coach's suggested changes."""
+    """Every rule the planner promises for the days it planned. Returns the
+    violations (empty = valid). Used by the tests, and to check the coach's changes."""
     problems: list[str] = []
     yesterday = previous_hard
     run = longest = 0
-    for d in week.days:
-        hard = hard_muscles(d)
-        clash = hard & yesterday
-        if clash:
-            problems.append(f"{d.date}: {sorted(clash)} trained hard two days in a row")
+    keep_count = ctx.exercises_per_session is not None
+    for d in days:
+        hard = hard_muscles(d.exercises) if d.status in ("planned", "done") else frozenset()
+        if d.status == "planned" and not d.swapped and hard & yesterday:
+            problems.append(f"{d.date}: {sorted(hard & yesterday)} trained hard two days in a row")
         yesterday = hard
-        run = run + 1 if d.status == "planned" else 0
+        run = run + 1 if d.status in ("planned", "done") else 0
         longest = max(longest, run)
         if d.status != "planned":
             continue
-        if d.minutes > ctx.session_minutes:
+        if d.minutes > ctx.session_minutes and not (
+            keep_count and all(e.sets <= MIN_SETS_WHEN_SHORT for e in d.exercises)
+        ):
             problems.append(f"{d.date}: {d.minutes} min exceeds {ctx.session_minutes}")
-        for m, s in session_primary_sets(d).items():
+        for m, s in session_primary_sets(d.exercises).items():
             if s > MAX_SETS_PER_MUSCLE_PER_SESSION:
                 problems.append(f"{d.date}: {s} sets for {m} in one session")
         for e in d.exercises:
@@ -721,13 +668,6 @@ def check_week(
                 problems.append(f"{d.date}: {e.exercise_id} is hidden")
             if e.light and (e.sets > LIGHT_MAX_SETS or e.rir < LIGHT_RIR):
                 problems.append(f"{d.date}: {e.exercise_id} marked light but isn't")
-    if all(d.status == "planned" for d in week.days):
-        problems.append("no rest day this week")
     if longest > MAX_CONSECUTIVE_DAYS[ctx.experience]:
         problems.append(f"{longest} training days in a row")
-    vol = week_volume(week.days)
-    for m, v in vol.items():
-        hi = target_range(m, ctx.experience)[1]
-        if v > hi:
-            problems.append(f"{m}: {v} weekly sets exceeds {hi}")
     return problems

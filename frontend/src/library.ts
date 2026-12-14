@@ -45,27 +45,32 @@ export function groupByMuscle(
   return [...groups.entries()].sort(([a], [b]) => rank(a) - rank(b)).map(([muscle, items]) => ({ muscle, items }));
 }
 
-/** Exercises to offer when swapping or adding: not already in the workout, not hidden,
- * matching the search. Same movement first (when swapping), then same muscle, then
- * favourites, your own, and what your gym has. */
+/** Exercises to offer when swapping or adding: only ones for the muscles asked for
+ * (every one of them, nothing cut off), not already in the workout, not hidden, safe
+ * with your injuries, and matching the search. What your gym has comes first; then the
+ * same movement as the one being swapped, loaded before bodyweight, favourites, the
+ * closest muscles, and name. */
 export function pickerList(
   items: ExerciseSummary[],
   opts: { query: string; exclude: string[]; muscles: string[]; like?: string },
 ): ExerciseSummary[] {
   const q = opts.query.trim().toLowerCase();
-  const near = (e: ExerciseSummary) => e.primary.some((m) => opts.muscles.includes(m));
-  const pattern = items.find((e) => e.id === opts.like)?.pattern;
-  const same = (e: ExerciseSummary) => !!pattern && e.pattern === pattern;
+  const target = items.find((e) => e.id === opts.like);
+  const overlap = (e: ExerciseSummary) => e.primary.filter((m) => opts.muscles.includes(m)).length;
+  const here = (e: ExerciseSummary) => e.available || !!e.custom;
+  const bodyweight = (e: ExerciseSummary) => e.equipment.every((o) => o.length === 0);
   return items
-    .filter((e) => !opts.exclude.includes(e.id) && e.preference !== "hidden")
-    .filter((e) => (q ? e.name.toLowerCase().includes(q) : opts.muscles.length === 0 || near(e) || same(e)))
+    .filter((e) => !opts.exclude.includes(e.id) && e.preference !== "hidden" && e.safe)
+    .filter((e) => opts.muscles.length === 0 || overlap(e) > 0)
+    .filter((e) => !q || e.name.toLowerCase().includes(q))
     .sort(
       (a, b) =>
-        Number(same(b)) - Number(same(a)) ||
-        Number(near(b)) - Number(near(a)) ||
+        Number(here(b)) - Number(here(a)) ||
+        Number(!!target && b.pattern === target.pattern) - Number(!!target && a.pattern === target.pattern) ||
+        Number(bodyweight(a)) - Number(bodyweight(b)) || // at a gym: weights, machines and cables first
+        Number(!!target && b.kind === target.kind) - Number(!!target && a.kind === target.kind) ||
         Number(b.preference === "favorite") - Number(a.preference === "favorite") ||
-        Number(b.custom ?? false) - Number(a.custom ?? false) ||
-        Number(b.available) - Number(a.available) ||
+        overlap(b) - overlap(a) ||
         a.name.localeCompare(b.name),
     );
 }

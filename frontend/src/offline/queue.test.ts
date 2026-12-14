@@ -27,6 +27,7 @@ describe("isQueueable", () => {
   it("allows changes that are safe to send late or twice", () => {
     expect(isQueueable("POST", "/logs")).toBe(true);
     expect(isQueueable("DELETE", "/logs/3f1c-aa")).toBe(true);
+    expect(isQueueable("PUT", "/logs/3f1c-aa")).toBe(true); // fixing a set
     expect(isQueueable("POST", "/readiness")).toBe(true);
     expect(isQueueable("PUT", "/body/weights/2026-11-16")).toBe(true);
     expect(isQueueable("PUT", "/body/measurements/2026-11-16")).toBe(true);
@@ -118,6 +119,16 @@ describe("applyPending", () => {
   it("ignores sets for another day and sets the server already has", () => {
     const pending = [item(1, "POST", "/logs", set("x", "bench_press", 2, "2026-11-15")), item(2, "POST", "/logs", set("s1"))];
     expect(applyPending(path, today, pending).exercises[0].logged).toHaveLength(1);
+  });
+
+  it("shows a fixed set with its new numbers while the fix waits", () => {
+    const fixed = applyPending(path, today, [item(1, "PUT", "/logs/s1", { weight_kg: 62.5, reps: 7 })]);
+    expect(fixed.exercises[0].logged[0]).toMatchObject({ id: "s1", weight_kg: 62.5, reps: 7 });
+  });
+
+  it("drops a waiting fix when the set is deleted", () => {
+    const fix = item(1, "PUT", "/logs/s1", { weight_kg: 62.5, reps: 7 });
+    expect(merge([fix], item(0, "DELETE", "/logs/s1"))).toEqual({ remove: [1], add: item(0, "DELETE", "/logs/s1") });
   });
 
   it("hides sets whose undo is waiting", () => {

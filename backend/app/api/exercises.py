@@ -6,7 +6,6 @@ favorites and hidden exercises.
 """
 
 import secrets
-from datetime import date
 from typing import Literal
 
 import asyncpg
@@ -117,37 +116,6 @@ async def list_exercises(
 
 MAX_CUSTOM = 50
 ALTERNATIVES_SHOWN = 8
-
-
-@router.get("/for-day/{day}", response_model=dict[str, list[ExerciseSummary]])
-async def alternatives_for_day(
-    day: date,
-    today: date,
-    user: CurrentUser = Depends(current_user),
-    conn: asyncpg.Connection = Depends(get_conn),
-) -> dict[str, list[ExerciseSummary]]:
-    """Alternatives for every exercise in a day's workout, for editing the whole day in
-    one place. Nothing already in that workout is offered."""
-    from app.api.plan import _week  # the plan module owns how a day is built
-
-    week, _ = await _week(conn, user, day, today)
-    plan = next(d for d in week.days if d.date == day)
-    ctx = await _context(conn, user)
-    lib = load_library()
-    taken = {e.exercise_id for e in plan.exercises}
-    out: dict[str, list[ExerciseSummary]] = {}
-    for e in plan.exercises:
-        options = find_alternatives(
-            lib[e.exercise_id],
-            (x for x in lib.values() if x.id not in taken),
-            equipment=ctx.equipment,
-            injured=ctx.injured,
-            hidden=ctx.hidden,
-            favorites=ctx.favorites,
-            limit=ALTERNATIVES_SHOWN,
-        )
-        out[e.exercise_id] = [_summary(a, ctx) for a in options]
-    return out
 
 
 class CustomIn(BaseModel):

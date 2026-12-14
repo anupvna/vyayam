@@ -8,6 +8,7 @@ import {
   formatWeight,
   fromDisplay,
   lastLine,
+  goUpHint,
   nextSetDefaults,
   parseSet,
   targetLine,
@@ -54,7 +55,7 @@ describe("logging helpers", () => {
     expect(formatClock(-3)).toBe("0:00");
   });
 
-  it("starts each set of a pyramid from last time's matching set", () => {
+  it("fills each set with exactly last time's same set, never more", () => {
     const lb = (x: number) => fromDisplay(x, "imperial");
     const last: LastSession = { day: "2026-11-21", sets: [40, 45, 50].map((w) => ({ weight_kg: lb(w), reps: 16 })) };
     const hold: Target = { weight_kg: lb(50), reps: 16, reason: "", change: "more_reps" };
@@ -63,11 +64,13 @@ describe("logging helpers", () => {
     // A fourth set (more than last time) repeats the set just done.
     const three = [40, 45, 50].map((w) => logged(lb(w), 16));
     expect(nextSetDefaults(hold, three, "imperial", last)).toEqual({ weight: "50", reps: "16" });
-    // When the target adds weight, it's the starting point instead.
-    expect(nextSetDefaults({ ...hold, weight_kg: lb(55), change: "increase" }, [], "imperial", last).weight).toBe("55");
-    // Same weight on every set last time: the usual pre-fill.
+    // Even when the plan says you're ready for more, the boxes keep last time's numbers.
+    const up: Target = { ...hold, weight_kg: lb(55), change: "increase" };
+    expect(nextSetDefaults(up, [], "imperial", last).weight).toBe("40");
+    expect(goUpHint(up, "imperial")).toBe("You hit the top of the range last time. Ready to go up? Try 55 lb.");
+    expect(goUpHint(hold, "imperial")).toBeNull();
     const flat: LastSession = { day: "2026-11-21", sets: [{ weight_kg: 60, reps: 8 }, { weight_kg: 60, reps: 8 }] };
-    expect(nextSetDefaults(target, [], "metric", flat).weight).toBe("61.2");
+    expect(nextSetDefaults(target, [], "metric", flat)).toEqual({ weight: "60", reps: "8" });
   });
 
   it("labels weights so dumbbells and the bar are clear", () => {

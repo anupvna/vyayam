@@ -10,6 +10,7 @@ const DAY = String.raw`\d{4}-\d{2}-\d{2}`;
 const QUEUEABLE: [Method, RegExp][] = [
   ["POST", /^\/logs$/], // each set carries its own id, so a resend is ignored
   ["DELETE", /^\/logs\/[\w-]+$/],
+  ["PUT", /^\/logs\/[\w-]+$/], // fixing a set's numbers: the latest wins
   ["POST", /^\/readiness$/], // one check-in per day, a resend overwrites it
   ["PUT", new RegExp(`^/body/(weights|measurements)/${DAY}$`)],
   ["DELETE", new RegExp(`^/body/(weights|measurements)/${DAY}$`)],
@@ -35,8 +36,9 @@ export function merge(pending: OutboxItem[], next: OutboxItem): { remove: number
     // Undoing a set (or activity) that never reached the server: just forget both.
     const created = `/${logDelete[1]}`;
     const unsent = seqs((i) => i.method === "POST" && i.path === created && bodyOf(i).id === logDelete[2]);
-    if (unsent.length) return { remove: unsent, add: null };
-    return { remove: [], add: next };
+    const edits = seqs((i) => i.method === "PUT" && i.path === next.path);
+    if (unsent.length) return { remove: [...unsent, ...edits], add: null };
+    return { remove: edits, add: next };
   }
   if (next.path === "/readiness") {
     const day = bodyOf(next).today;
@@ -93,6 +95,11 @@ export function applyPending<T>(path: string, data: T, pending: OutboxItem[]): T
   const deleted = new Set(
     pending.filter((i) => i.method === "DELETE" && i.path.startsWith("/logs/")).map((i) => i.path.slice("/logs/".length)),
   );
+  const fixes = new Map(
+    pending
+      .filter((i) => i.method === "PUT" && i.path.startsWith("/logs/"))
+      .map((i) => [i.path.slice("/logs/".length), bodyOf(i) as { weight_kg: number; reps: number }]),
+  );
   const checkIn = pending.filter((i) => i.path === "/readiness" && bodyOf(i).today === day).pop();
   const visitChange = pending.filter((i) => i.path === `/training/visits/${day}`).pop();
   const visit = !visitChange
@@ -106,6 +113,7 @@ export function applyPending<T>(path: string, data: T, pending: OutboxItem[]): T
     const known = new Set(x.logged.map((s) => s.id));
     const logged = [...x.logged, ...mine.filter((b) => !known.has(b.id)).map(offlineSet)]
       .filter((s) => !deleted.has(s.id))
+      .map((s) => (fixes.has(s.id) ? offlineSet({ ...s, ...fixes.get(s.id) }) : s))
       .sort((a, b) => a.set_index - b.set_index);
     return { ...x, logged };
   });

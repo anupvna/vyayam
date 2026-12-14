@@ -58,21 +58,31 @@ describe("library helpers", () => {
     expect(groups[1].items.map((e) => e.id)).toEqual(["a", "c"]);
   });
 
-  it("offers close matches first when swapping, and never what's already in the workout", () => {
+  it("offers only the same muscles when swapping: all of them, what your gym has first", () => {
     const list = [
       ...items,
       ex({ id: "mine", name: "Low row", primary: ["upper_back"], custom: true }),
       ex({ id: "row", name: "Cable row", primary: ["upper_back"], available: false }),
+      ex({ id: "bad", name: "Risky row", primary: ["upper_back"], safe: false }),
     ];
     const near = pickerList(list, { query: "", exclude: ["squat"], muscles: ["upper_back"] });
-    expect(near.map((e) => e.id)).toEqual(["mine", "row"]); // same muscle only, yours first
-    const like = [...list, ex({ id: "bb_row", pattern: "horizontal_pull", primary: ["lats"] }), ex({ id: "pulldown", pattern: "vertical_pull", primary: ["lats"] })];
-    const swap = pickerList(like, { query: "", exclude: ["bb_row"], muscles: ["lats"], like: "bb_row" });
-    expect(swap[0].id).toBe("pulldown"); // the only same-muscle option here
-    const rowLike = [...like, ex({ id: "cable_row2", name: "Zed row", pattern: "horizontal_pull", primary: ["upper_back"] })];
-    expect(pickerList(rowLike, { query: "", exclude: ["bb_row"], muscles: ["lats"], like: "bb_row" })[0].id).toBe("cable_row2");
-    const search = pickerList(list, { query: "PRESS", exclude: [], muscles: ["upper_back"] });
-    expect(search.map((e) => e.id)).toEqual(["press"]);
+    expect(near.map((e) => e.id)).toEqual(["mine", "row"]); // never other muscles, never unsafe
+    const lats = [
+      ex({ id: "bb_row", name: "Barbell row", pattern: "horizontal_pull", primary: ["lats", "upper_back"] }),
+      ex({ id: "pulldown", name: "Lat pulldown", pattern: "vertical_pull", primary: ["lats"] }),
+      ex({ id: "machine_row", name: "Row machine", pattern: "horizontal_pull", primary: ["upper_back", "lats"] }),
+      ex({ id: "far", name: "A cable row elsewhere", pattern: "horizontal_pull", primary: ["lats"], available: false }),
+      ...items,
+    ];
+    const swap = pickerList(lats, { query: "", exclude: ["bb_row"], muscles: ["lats", "upper_back"], like: "bb_row" });
+    expect(swap.map((e) => e.id)).toEqual(["machine_row", "pulldown", "far"]); // same movement next, gear you lack last
+    const squats = [
+      ex({ id: "air", name: "Air squat", pattern: "squat", equipment: [[]] }),
+      ex({ id: "press", name: "Leg press", pattern: "squat", equipment: [["leg_press"]] }),
+    ];
+    expect(pickerList(squats, { query: "", exclude: [], muscles: ["quads"] })[0].id).toBe("press"); // loaded first
+    // Searching stays inside the same muscles.
+    expect(pickerList(lats, { query: "row", exclude: [], muscles: ["quads"] })).toEqual([]);
     expect(pickerList(list, { query: "", exclude: [], muscles: [] }).some((e) => e.id === "dip")).toBe(false); // hidden
   });
 });

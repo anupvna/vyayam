@@ -117,7 +117,7 @@ def reply(message: str, ctx: CoachContext) -> tuple[str, list[Action]]:
         r"not going to the gym|don'?t (want to )?go to the gym|skip the gym|from home)\b",
         m,
     ):
-        if ctx.today.status == "planned" and not ctx.today.stop:
+        if ctx.today.status in ("planned", "done") and not ctx.today.stop:
             return (
                 "Sure: tap below and today's session switches to floor versions of each "
                 "exercise you can do on a mat at home. Only today changes; you can switch "

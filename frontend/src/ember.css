@@ -268,7 +268,7 @@
 
 .set-row {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.9fr) 40px;
+  grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.85fr) 72px;
   gap: 0.45rem;
   align-items: center;
   padding: 0.2rem 0.3rem;
@@ -336,44 +336,12 @@
   justify-content: center;
 }
 
-.tick {
-  width: 38px;
-  height: 38px;
-  min-height: 0;
-  padding: 0;
-  border-radius: 50%;
-  border: 1.5px solid var(--line);
-  color: var(--muted);
-  display: grid;
-  place-items: center;
-}
-
-.set-row.next .tick {
-  border-color: var(--brass);
-  color: var(--brass);
-}
-
-.tick.on {
-  background: var(--brass);
-  border-color: var(--brass);
-  color: var(--on-accent);
-}
-
-.tick:disabled {
-  opacity: 0.35;
-}
-
 .ex-foot {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 0.5rem;
-}
-
-.ex-sets {
-  display: flex;
-  gap: 0.9rem;
 }
 
 .ex-actions {
@@ -591,10 +559,6 @@
   text-align: left;
 }
 
-.split-head {
-  margin: 0.4rem 0 -0.2rem;
-}
-
 /* ---------- Editing the day: one list, plain Swap / Remove ---------- */
 
 .day-editor {
@@ -700,4 +664,428 @@
 
 .pick-list button.best {
   border-color: color-mix(in srgb, var(--brass) 55%, var(--line));
+}
+
+/* ---------- Set rows: ✓ to log, pencil to fix, ✕ to drop or delete ---------- */
+
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.mini,
+.mini-space,
+.done-mark {
+  width: 34px;
+  height: 34px;
+  min-height: 0;
+  flex: none;
+}
+
+.mini {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.mini.go {
+  background: var(--raised);
+  color: var(--muted);
+}
+
+.set-row.next .mini.go {
+  background: var(--brass);
+  color: var(--on-accent);
+}
+
+.mini.go:disabled {
+  opacity: 0.45;
+}
+
+.mini.danger {
+  color: var(--sindoor);
+}
+
+.mini:hover:not(:disabled) {
+  background: var(--raised);
+}
+
+.set-row.next .mini.go:hover:not(:disabled) {
+  background: var(--brass);
+}
+
+.done-mark {
+  display: grid;
+  place-items: center;
+  color: var(--ok);
+}
+
+.set-row.fixing {
+  background: var(--raised);
+}
+
+.set-row.fixing input {
+  background: var(--surface);
+}
+
+.go-up {
+  margin: 0;
+  padding: 0.55rem 0.7rem;
+  border-radius: 10px;
+  background: var(--brass-wash);
+  color: var(--brass-bright);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.ex-actions {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.text-btn.danger {
+  color: var(--sindoor);
+}
+
+a.text-btn {
+  display: inline-grid;
+  place-items: center;
+  text-decoration: none;
+}
+
+/* ---------- Today: tiles and banners ---------- */
+
+.tile.warn {
+  border-color: var(--sindoor);
+  color: var(--sindoor);
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 0.88rem;
+}
+
+.banner.warn {
+  border-color: var(--sindoor);
+}
+
+.banner .text-btn {
+  flex: none;
+}
+
+.rest-block {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.time-fields input {
+  width: 100%;
+}
+
+.hint.warn {
+  color: var(--sindoor);
+}
+
+.as-button {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  border-radius: 12px;
+  text-decoration: none;
+  font-weight: 650;
+}
+
+/* ---------- Activity: calendar ---------- */
+
+.mcalendar-card {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.mcal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mcal-head h2 {
+  margin: 0;
+}
+
+.mcal-head .text-btn {
+  font-size: 1.4rem;
+  min-width: 44px;
+}
+
+.mcal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+
+.mcal-dow {
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.mcal-day {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  justify-items: center;
+  gap: 0.1rem;
+  min-height: 52px;
+  padding: 0.3rem 0 0.25rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ivory);
+}
+
+.mcal-day:disabled {
+  color: var(--faint);
+}
+
+.mcal-day.did {
+  background: var(--brass-wash);
+}
+
+.mcal-day.plan .mcal-emoji {
+  opacity: 0.4;
+}
+
+.mcal-day.today {
+  border-color: var(--brass);
+}
+
+.mcal-num {
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+.mcal-emoji {
+  font-size: 1.2rem;
+  line-height: 1.2;
+}
+
+.mcal-totals {
+  margin: 0;
+  text-align: center;
+}
+
+/* ---------- Activity: next sessions and a day in full ---------- */
+
+.next-list,
+.day-lifts,
+.split-days {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.next-list > li + li,
+.day-lifts > li + li,
+.split-days > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.next-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 56px;
+  padding: 0.4rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.emoji {
+  font-size: 1.4rem;
+  width: 2rem;
+  text-align: center;
+  flex: none;
+}
+
+.next-text,
+.split-days li > span:last-child {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.3;
+}
+
+.next-text small,
+.split-days small {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.next-exercises {
+  margin: 0 0 0.6rem 2.75rem;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.88rem;
+}
+
+.next-exercises li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.next-exercises small {
+  color: var(--muted);
+  flex: none;
+}
+
+.day-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.day-stats span {
+  display: grid;
+  padding: 0.55rem 0.7rem;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.day-stats b {
+  font-size: 1.05rem;
+}
+
+.day-stats small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.day-lifts li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+}
+
+.day-lifts li > span:first-child {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.day-lifts small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.day-sets {
+  font-size: 0.85rem;
+  font-weight: 650;
+  text-align: right;
+  max-width: 55%;
+}
+
+/* ---------- Training setup ---------- */
+
+.split-days li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0;
+}
+
+.split-editor {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.edit-days {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.edit-day {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.edit-day-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.edit-day-head input {
+  flex: 1;
+  min-width: 0;
+}
+
+.edit-day p {
+  margin: 0;
+}
+
+.edit-day-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.edit-day-actions .spacer {
+  flex: 1;
+}
+
+.small-pills {
+  gap: 0.35rem;
+}
+
+.small-pills .pill {
+  min-height: 34px;
+  padding: 0 0.7rem;
+  font-size: 0.85rem;
+}
+
+.hint a,
+.muted a {
+  color: var(--brass-bright);
+}
+
+.setup .week-pills {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+
+.setup .week-pills .pill {
+  min-width: 0;
+  padding: 0;
+  font-size: 0.85rem;
 }

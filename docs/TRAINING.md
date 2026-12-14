@@ -25,12 +25,15 @@ Score from 0 to 100: sleep 35%, energy 35%, stress 20%, soreness 10%.
 Sore areas keep the matching muscles light today. If 3 or more check-ins in the
 last 10 days average below 45, the current week becomes a deload.
 
-## Double progression
+## Double progression, as a hint
+
+Nothing goes up by itself: every set is pre-filled with exactly what you did in that
+set last time. Double progression decides when to say "Ready to go up? Try 55 kg":
 
 1. Keep the weight and add reps until every set reaches the top of the rep range.
 2. Then add weight and go back to the bottom of the range.
 3. Miss the bottom of the range two sessions in a row at the same weight, and the
-   weight drops about 10%.
+   suggestion drops the weight about 10%.
 
 | Increments | Metric | Imperial |
 |---|---|---|
@@ -40,21 +43,18 @@ last 10 days average below 45, the current week becomes a deload.
 | Bodyweight and bands | add reps, then a harder variation | |
 
 Weights are rounded to loadable plates (2.5 kg or 5 lb steps). They're stored in
-kg at full precision, so 135 lb always comes back as 135 lb. Light days use about
-80% of the working weight; deload weeks about 90%.
+kg at full precision, so 135 lb always comes back as 135 lb.
 
 ## On the workout screen
 
-- **Last time, set by set.** Each exercise shows the previous session ("Nov 21: 40 × 16,
-  45 × 16, 50 × 14 lb").
-- **A different weight on each set is fine.** If last time was a pyramid and the target
-  keeps the weight, set 1 starts from last time's set 1, set 2 from set 2, and so on.
-  Progression follows the heaviest sets.
-- **Choose today's sets.** A − / + control changes the number of sets for today, from
-  what's already logged (at least 1) up to 6, or the plan's number if that's higher.
-  Past about 6 hard sets of one exercise in a session, more sets add fatigue more than
-  growth, so the app suggests training it on another day instead. The choice is kept
-  on the device for that day.
+- **A set table per exercise:** Set, Last time, weight, reps. Each row is filled with
+  last time's same set (set 1 from set 1, set 2 from set 2), so a pyramid like 40, 45,
+  50 is ready as it was. A set beyond last time's repeats the one above.
+- **Tick ✓ to log a set.** A logged set shows a pencil: tap it to fix the weight or
+  reps, or ✕ to delete it. Fixes made offline wait and sync like everything else.
+- **Choose today's sets.** ✕ on the last row drops a set for today; **+ Add set** adds
+  one (up to 6, or the plan's number if that's higher). The choice is kept on the
+  device for that day.
 - **Clear weight labels.** Dumbbell weights are per dumbbell ("30 kg each"). Barbell
   weights include the bar, so 0 isn't accepted there (a standard bar is 20 kg / 45 lb).
   For bodyweight exercises the box is for added weight; leave it blank for bodyweight.
@@ -63,21 +63,20 @@ kg at full precision, so 135 lb always comes back as 135 lb. Light days use abou
 
 ## Changing today's workout
 
-- **Each exercise card** stays minimal: sets × reps and rest, last time, the set entry,
-  and two buttons: **How to do it** and **Pick alternative**. The weight and reps boxes
-  start at today's target.
-- **How to do it**, opened from today, starts with a Today card: the target and why,
-  how hard to push, last time, and **Ask the coach about this exercise**. Every
-  alternative (up to 8, same movement first) has **Use today** to swap it in.
-- **Pick alternative** swaps an exercise for another one (or one of your own) for that
-  day: best matches first, then search everything. The replacement keeps the planned
-  sets, reps and rest, and gets its own target from its own history.
-- **Edit** (above the list) edits the whole day in one place: each exercise shows its
-  alternatives as a row to tap, plus remove; then **Add an exercise** (an accessory
-  prescription for your goal, 12 at most per day) and **Back to the plan**.
+- **Swap** (on an exercise, or in **Edit**) offers only exercises for the same muscles,
+  all of them: what your gym has first (same movement, then loaded before bodyweight,
+  then favourites), then ones that need gear not marked at your gym. Other muscles are
+  one tap away; search stays inside the chosen muscles. The replacement keeps the
+  planned sets, reps and rest.
+- **Edit** (above the list) edits the whole day in one place: **Swap** or **Remove** per
+  exercise, **+ Add an exercise** (12 at most per day), and **Back to the plan**.
+- **Do a different session** picks another session of your split, or muscles you
+  choose; it counts as done, so the session you were due comes next time. On a rest
+  day, **Train today anyway** does the same.
 - Exercises with sets already logged can't be swapped or removed (undo the sets first),
   exercises that load an area you marked as injured can't be swapped in, and past days
-  can't be changed. Skipping or swapping the whole session clears that day's edits.
+  can't be changed. Once a set is logged, the day's session is fixed (see
+  [PLANNER.md](PLANNER.md#history-never-changes)); its exercises can still be edited.
 - **Your own exercises:** a name, the main muscle and what it's done with (cable,
   machine, dumbbells, barbell, bodyweight, other). That sets the weight label and the
   plate increments. They're private to you and can be deleted until you've logged them.
@@ -86,12 +85,15 @@ kg at full precision, so 135 lb always comes back as 135 lb. Light days use abou
 
 Check in when you arrive and check out when you leave; Today shows the time so far, then
 the total. Times come from the phone, so a tap made with no signal keeps its moment and
-syncs later. A visit is at most 8 hours (a forgotten check-out is capped there).
+syncs later. After 2 hours the timer stops counting and asks whether you forgot to check
+out, with the times to fix; the times can be edited any time after, too. A visit is at
+most 4 hours.
 
-## Cardio minutes
+## Cardio
 
-The warm-up, finisher and cool-down suggest a number of minutes; change it before
-logging if you did more or less.
+The cardio tile on Today logs what you did (treadmill, bike, a walk, a mat workout…),
+the minutes, and the calories from the machine if you have them (otherwise an estimate
+is saved). The optional cool-down suggests minutes you can change before logging.
 
 ## e1RM and PRs
 

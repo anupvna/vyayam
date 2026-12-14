@@ -95,8 +95,9 @@ async def test_skip_moves_the_session_and_restore_undoes_it(make_user: UserFacto
     assert resp.status_code == 200
     week = resp.json()
     assert week["days"][0]["status"] == "skipped"
-    assert len([d for d in week["days"] if d["status"] == "planned"]) == 2  # no cramming
-    assert week["notes"]
+    planned = [d for d in week["days"] if d["status"] == "planned"]
+    assert len(planned) == 2  # no cramming two sessions into one day
+    assert planned[0]["session_name"] == "Push"  # the session waits for the next day
 
     assert (await me.delete(f"/api/plan/days/{MONDAY}")).status_code == 204
     week = (await me.get(f"/api/plan/week?today={MONDAY}")).json()
@@ -213,3 +214,106 @@ async def test_splits_preview_other_days(make_user: UserFactory) -> None:
     assert ul["fit_note"]  # built for 4 days, you picked 5
     assert (await client.get("/api/plan/splits?days=0,9")).status_code == 422
     assert (await client.get("/api/plan/splits?days=x")).status_code == 422
+
+
+def _log(exercise_id: str, day: str, weight: float = 20, reps: int = 10) -> dict:
+    import uuid
+
+    return {
+        "id": str(uuid.uuid4()),
+        "day": day,
+        "exercise_id": exercise_id,
+        "set_index": 1,
+        "weight_kg": weight,
+        "reps": reps,
+    }
+
+
+async def test_a_day_you_trained_never_changes(make_user: UserFactory) -> None:
+    """Train Saturday, then change Sunday: Saturday stays what you did."""
+    me = await make_user("a@example.com")
+    await _ready(me, "ulppl", training_days=[1, 3, 4, 5, 6])
+    sat, sun = "2026-11-21", "2026-11-22"
+    saturday = (await me.get(f"/api/plan/today?today={sat}")).json()
+    await me.post("/api/logs", json=_log(saturday["exercises"][0]["exercise_id"], sat))
+    resp = await me.post(f"/api/plan/days/{sun}/swap", json={"session_key": "pull", "today": sun})
+    assert resp.status_code == 200, resp.text
+    days = {d["date"]: d for d in resp.json()["days"]}
+    assert days[sat]["status"] == "done"
+    assert days[sat]["session_name"] == saturday["session_name"]
+    assert [e["exercise_id"] for e in days[sat]["exercises"]] == [
+        e["exercise_id"] for e in saturday["exercises"]
+    ]
+    assert days[sun]["session_key"] == "pull"
+    # A started day can't be swapped or skipped any more; its exercises can be edited.
+    again = await me.post(f"/api/plan/days/{sat}/skip", json={"today": sat})
+    assert again.status_code == 409
+    # Changing preferences later doesn't rewrite it either.
+    await me.put("/api/plan/preferences", json={"exercises_per_session": 3})
+    week = (await me.get(f"/api/plan/week?today={sun}")).json()
+    sat_now = next(d for d in week["days"] if d["date"] == sat)
+    assert len(sat_now["exercises"]) == len(saturday["exercises"])
+
+
+async def test_undoing_every_set_opens_the_day_again(make_user: UserFactory) -> None:
+    me = await make_user("a@example.com")
+    await _ready(me)
+    day = (await me.get(f"/api/plan/today?today={MONDAY}")).json()
+    s = _log(day["exercises"][0]["exercise_id"], MONDAY)
+    await me.post("/api/logs", json=s)
+    assert (await me.get(f"/api/plan/today?today={MONDAY}")).json()["status"] == "done"
+    # Fix the set's numbers.
+    edited = await me.put(f"/api/logs/{s['id']}", json={"weight_kg": 22.5, "reps": 8})
+    assert edited.status_code == 200 and edited.json()["weight_kg"] == 22.5
+    assert (await me.delete(f"/api/logs/{s['id']}")).status_code == 204
+    assert (await me.get(f"/api/plan/today?today={MONDAY}")).json()["status"] == "planned"
+    assert (
+        await me.post(f"/api/plan/days/{MONDAY}/skip", json={"today": MONDAY})
+    ).status_code == 200
+
+
+async def test_the_split_continues_from_what_you_did(make_user: UserFactory) -> None:
+    """Missed Wednesday: Friday is Pull (the one you were due), not Legs."""
+    me = await make_user("a@example.com")
+    await _ready(me)
+    monday = (await me.get(f"/api/plan/today?today={MONDAY}")).json()
+    assert monday["session_key"] == "push"
+    await me.post("/api/logs", json=_log(monday["exercises"][0]["exercise_id"], MONDAY))
+    friday = (await me.get("/api/plan/today?today=2026-11-20")).json()
+    assert friday["session_key"] == "pull"
+    upcoming = (await me.get("/api/plan/upcoming?today=2026-11-20&count=3")).json()
+    assert [d["session_key"] for d in upcoming] == ["pull", "legs", "push"]
+
+
+async def test_train_on_a_rest_day(make_user: UserFactory) -> None:
+    me = await make_user("a@example.com")
+    await _ready(me)
+    tue = "2026-11-17"
+    resp = await me.post(f"/api/plan/days/{tue}/swap", json={"session_key": "legs", "today": tue})
+    assert resp.status_code == 200
+    assert (await me.get(f"/api/plan/today?today={tue}")).json()["session_key"] == "legs"
+
+
+async def test_your_own_split_with_added_muscles_and_extra_days(make_user: UserFactory) -> None:
+    me = await make_user("a@example.com")
+    await _ready(me)
+    current = (await me.get("/api/plan/split")).json()
+    assert [s["base"] for s in current["editable"]] == ["push", "pull", "legs"]
+    sessions = current["editable"]
+    sessions[0]["muscles"] = ["abs"]  # abs on push day
+    sessions.append({"name": "Arms", "muscles": ["biceps", "triceps"]})  # a fourth day
+    resp = await me.put(
+        "/api/plan/split",
+        json={"split_id": "custom", "custom_sessions": sessions, "today": MONDAY},
+    )
+    assert resp.status_code == 200, resp.text
+    split = resp.json()
+    assert [s["name"] for s in split["sessions"]] == ["Push", "Pull", "Legs", "Arms"]
+    assert "abs" in split["sessions"][0]["focus"]
+    again = (await me.get("/api/plan/split")).json()
+    assert again["editable"][0] == {"name": "Push", "base": "push", "muscles": ["abs"]}
+    bad = [{"name": "Nothing", "muscles": []}]
+    resp = await me.put(
+        "/api/plan/split", json={"split_id": "custom", "custom_sessions": bad, "today": MONDAY}
+    )
+    assert resp.status_code == 422

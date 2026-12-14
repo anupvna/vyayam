@@ -1,4 +1,5 @@
-// Profile: your setup in one place, with the goal check, an edit button and log out.
+// Settings: about you, the goal check, appearance and log out. Everything about the
+// plan (week, split, sessions, gyms, injuries, cardio) is on Training setup.
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router";
 
@@ -7,8 +8,6 @@ import { useAuth } from "../auth";
 import { unsyncedChanges } from "../offline/status";
 import { AdviceList } from "../components/AdviceList";
 import { AppearanceCard } from "../components/AppearanceCard";
-import { CardioLevelCard } from "../components/CardioLevelCard";
-import { InjuriesCard } from "../components/InjuriesCard";
 import { TabBar } from "../components/TabBar";
 import { DAY_NAMES, EXPERIENCE, goalName } from "../labels";
 import type { Profile } from "../types";
@@ -60,18 +59,16 @@ export function ProfilePage() {
 
         <section className="card">
           <div className="card-head">
-            <h2>Your week</h2>
-            <Link to="/plan/split" className="link small">
-              Change
+            <h2>Training setup</h2>
+            <Link to="/setup" className="link small">
+              Open
             </Link>
           </div>
           <p>
             {p.training_days.map((d) => DAY_NAMES[d]).join(", ")} · {p.session_minutes} min
           </p>
-          <p className="muted small">Training days, time per session and your split, all on one screen.</p>
+          <p className="muted small">Your week, split, sessions, gyms, injuries and cardio, all in one place.</p>
         </section>
-
-        <InjuriesCard profile={p} onSaved={setProfile} />
 
         <AppearanceCard />
 
@@ -109,18 +106,6 @@ export function ProfilePage() {
             <AdviceList advice={p.advice} />
           </section>
         )}
-
-        <section className="card">
-          <div className="card-head">
-            <h2>Your gyms</h2>
-            <Link to="/gyms" className="link small">
-              Manage
-            </Link>
-          </div>
-          <p className="muted small">Switch gyms or edit equipment. Your plan only uses what's there.</p>
-        </section>
-
-        <CardioLevelCard />
 
         <button className="secondary" onClick={() => void onLogout()}>
           Log out

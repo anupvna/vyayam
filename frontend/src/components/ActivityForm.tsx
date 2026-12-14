@@ -35,6 +35,7 @@ type Props = {
   equipment: string[]; // machines at today's gym are listed first
   onSaved: (a: Activity) => void;
   onCancel: () => void;
+  title?: string | null; // null: no heading (the sheet around it has one)
 };
 
 /** Save one activity; with no connection it waits on the phone and shows as typed. */
@@ -45,7 +46,7 @@ export async function saveActivity(body: ActivityIn, catalog: Catalog, weightKg:
   return api<Activity>("/activities", { method: "POST", body: { ...body, preview }, offline: () => preview });
 }
 
-export function ActivityForm({ day, units, weightKg, catalog, equipment, onSaved, onCancel }: Props) {
+export function ActivityForm({ day, units, weightKg, catalog, equipment, onSaved, onCancel, title = "Log activity" }: Props) {
   const [kind, setKind] = useState<string | null>(null);
   const [minutes, setMinutes] = useState("");
   const [speed, setSpeed] = useState("");
@@ -95,6 +96,15 @@ export function ActivityForm({ day, units, weightKg, catalog, equipment, onSaved
     setError(null);
     try {
       onSaved(await saveActivity(body, catalog, weightKg));
+      // Ready for the next one.
+      setKind(null);
+      setMinutes("");
+      setSpeed("");
+      setIncline("");
+      setLevel("");
+      setDistance("");
+      setCalories("");
+      setItems([]);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Couldn't save. Try again.");
     } finally {
@@ -107,12 +117,14 @@ export function ActivityForm({ day, units, weightKg, catalog, equipment, onSaved
 
   return (
     <div className="activity-form">
-      <div className="card-head">
-        <h3>Log activity</h3>
-        <button type="button" className="link small" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
+      {title !== null && (
+        <div className="card-head">
+          <h3>{title}</h3>
+          <button type="button" className="link small" onClick={onCancel}>
+            Cancel
+          </button>
+        </div>
+      )}
 
       {GROUPS.map((g) => (
         <div key={g.id} className="chip-group">

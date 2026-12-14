@@ -5,15 +5,15 @@ import type { ReactElement } from "react";
 
 import { AuthProvider, useAuth } from "./auth";
 import { SyncBar } from "./components/SyncBar";
+import { ActivityPage } from "./pages/ActivityPage";
 import { AuthPage } from "./pages/AuthPage";
 import { ExercisePage } from "./pages/ExercisePage";
 import { GymsPage } from "./pages/GymsPage";
 import { HomePage } from "./pages/HomePage";
 import { LibraryPage } from "./pages/LibraryPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
-import { PlanPage } from "./pages/PlanPage";
 import { ProfilePage } from "./pages/ProfilePage";
-import { SplitPage } from "./pages/SplitPage";
+import { SetupPage } from "./pages/SetupPage";
 import { CoachPage } from "./pages/CoachPage";
 
 // Loaded on demand: the chart library is only needed on this tab.
@@ -36,8 +36,11 @@ export function App() {
           <Route path="/" element={<Gate need="authenticated"><HomePage /></Gate>} />
           <Route path="/onboarding" element={<Gate need="authenticated"><OnboardingPage /></Gate>} />
           <Route path="/gyms" element={<Gate need="authenticated"><GymsPage /></Gate>} />
-          <Route path="/plan" element={<Gate need="authenticated"><PlanPage /></Gate>} />
-          <Route path="/plan/split" element={<Gate need="authenticated"><SplitPage /></Gate>} />
+          <Route path="/activity" element={<Gate need="authenticated"><ActivityPage /></Gate>} />
+          <Route path="/setup" element={<Gate need="authenticated"><SetupPage /></Gate>} />
+          {/* Old addresses, from bookmarks and the installed app's last screen. */}
+          <Route path="/plan" element={<Navigate to="/activity" replace />} />
+          <Route path="/plan/split" element={<Navigate to="/setup" replace />} />
           <Route
             path="/progress"
             element={

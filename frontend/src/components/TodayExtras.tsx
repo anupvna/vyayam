@@ -1,11 +1,10 @@
-// Today's optional extras around the lifting: a warm-up (advised), cool-down
-// stretches (optional), and the activity card for logging any cardio or
-// floor work, any day.
+// Today's extras around the lifting: the cardio tile (log what you did, the minutes and
+// the calories, any day) and the optional cool-down stretches.
 import { useState } from "react";
 
 import { ApiError, QUEUED, api } from "../api";
 import { describe, type Units } from "../activity";
-import type { Activity, ActivityPart, ActivityToday, Catalog, Intensity, Suggestion } from "../types";
+import type { Activity, ActivityPart, ActivityToday, Catalog, Intensity } from "../types";
 import { ActivityForm, saveActivity } from "./ActivityForm";
 
 const PART_NAMES: Record<ActivityPart, string> = { warmup: "warm-up", main: "", finisher: "finisher", cooldown: "cool-down" };
@@ -74,48 +73,6 @@ function LogMinutes({
   );
 }
 
-/** The warm-up as a small tile next to Check in; tapping it opens the details. */
-export function WarmupTile({ s, open, onToggle }: { s: Suggestion; open: boolean; onToggle: () => void }) {
-  return (
-    <button type="button" className={`tile ${s.done ? "done" : ""}`} aria-expanded={open} onClick={onToggle}>
-      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-        {s.done ? (
-          <path d="M5 12.5l4.5 4.5L19 7.5" />
-        ) : (
-          <path d="M12 21c-4 0-6-2.7-6-6 0-4 4-6 4-10 3 2 5 5 5 8 1-1 1.5-2 1.5-3 1.5 1.5 1.5 3.5 1.5 5 0 3.3-2 6-6 6z" />
-        )}
-      </svg>
-      <span className="tile-text">
-        <b>{s.done ? "Warmed up" : "Warm-up"}</b>
-        <small>{s.done ? "Logged" : `${s.minutes} min · advised`}</small>
-      </span>
-    </button>
-  );
-}
-
-export function WarmupCard({ s, base }: { s: Suggestion; base: Base }) {
-  const [busy, setBusy] = useState(false);
-  return (
-    <div className={`extra warmup ${s.done ? "done" : ""}`}>
-      <span className="extra-label">Warm-up · advised</span>
-      <p>{s.text}</p>
-      {s.done ? (
-        <span className="extra-done">✓ Done</span>
-      ) : (
-        <LogMinutes
-          suggested={s.minutes}
-          label="Done, log it"
-          busy={busy}
-          onLog={async (m) => {
-            setBusy(true);
-            await quickLog(base, s.activity, m, "warmup", "easy").finally(() => setBusy(false));
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
 export function AfterWorkout({ t, base }: { t: ActivityToday; base: Base }) {
   const [busy, setBusy] = useState(false);
   const stretchesDone = t.activities.some((a) => a.part === "cooldown");
@@ -159,10 +116,38 @@ export function AfterWorkout({ t, base }: { t: ActivityToday; base: Base }) {
   );
 }
 
-export function ActivityCard({ t, base, equipment }: { t: ActivityToday; base: Base; equipment: string[] }) {
-  const [open, setOpen] = useState(false);
+/** The cardio tile, next to the gym timer: today's cardio minutes, tap to log more. */
+export function CardioTile({ t, onOpen }: { t: ActivityToday; onOpen: () => void }) {
+  const today = t.activities.filter((a) => a.part !== "cooldown");
+  const minutes = Math.round(today.reduce((n, a) => n + a.minutes, 0));
+  const kcal = today.reduce((n, a) => n + a.calories, 0);
+  return (
+    <button type="button" className={`tile ${minutes ? "done" : ""}`} onClick={onOpen}>
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 12h4l3-7 4 14 3-7h4" />
+      </svg>
+      <span className="tile-text">
+        <b>{minutes ? `${minutes} min cardio` : "Cardio"}</b>
+        <small>{minutes ? `${kcal} kcal · tap to add` : "Tap to log"}</small>
+      </span>
+    </button>
+  );
+}
+
+/** Log cardio: what you did, minutes, calories. Today's entries are listed above. */
+export function CardioSheet({
+  t,
+  base,
+  equipment,
+  onClose,
+}: {
+  t: ActivityToday;
+  base: Base;
+  equipment: string[];
+  onClose: () => void;
+}) {
   const [error, setError] = useState<string | null>(null);
-  const pct = t.week_target ? Math.min(100, (t.week_done / t.week_target) * 100) : 0;
+  const done = t.activities.filter((a) => a.part !== "cooldown");
 
   async function remove(a: Activity) {
     setError(null);
@@ -175,66 +160,53 @@ export function ActivityCard({ t, base, equipment }: { t: ActivityToday; base: B
   }
 
   return (
-    <section className="card activity-card">
-      <div className="card-head">
-        <h2>Activity</h2>
-        {t.week_target > 0 && (
-          <span className="muted small">
-            Cardio this week: {t.week_done} of {t.week_target} min
-          </span>
-        )}
-      </div>
-      {t.week_target > 0 && (
-        <div className="cardio-bar" role="img" aria-label={`${t.week_done} of ${t.week_target} cardio minutes this week`}>
-          <span style={{ width: `${pct}%` }} />
+    <div className="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label="Cardio">
+        <div className="sheet-head">
+          <h2>Cardio</h2>
+          <button type="button" className="link" onClick={onClose}>
+            Close
+          </button>
         </div>
-      )}
-      {t.rest_day && <p className="muted">{t.rest_day}</p>}
-
-      {t.activities.length > 0 && (
-        <ul className="activity-list">
-          {t.activities.map((a) => (
-            <li key={a.id}>
-              <div>
-                <b>
-                  {a.name}
-                  {a.part !== "main" && <small> · {PART_NAMES[a.part]}</small>}
-                </b>
-                <span className="muted small">{describe(a, base.units)}</span>
-                {a.item_names.length > 0 && <span className="muted small">{a.item_names.join(", ")}</span>}
-              </div>
-              <button type="button" className="icon-btn" aria-label={`Delete ${a.name}`} onClick={() => remove(a)}>
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-
-      {open ? (
+        {t.week_target > 0 && (
+          <p className="muted small">
+            This week: {t.week_done} of {t.week_target} min
+          </p>
+        )}
+        {done.length > 0 && (
+          <ul className="activity-list">
+            {done.map((a) => (
+              <li key={a.id}>
+                <div>
+                  <b>
+                    {a.name}
+                    {a.part !== "main" && <small> · {PART_NAMES[a.part]}</small>}
+                  </b>
+                  <span className="muted small">{describe(a, base.units)}</span>
+                </div>
+                <button type="button" className="text-btn quiet" aria-label={`Delete ${a.name}`} onClick={() => remove(a)}>
+                  Delete
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
         <ActivityForm
           day={base.day}
           units={base.units}
           weightKg={base.weightKg}
           catalog={base.catalog}
           equipment={equipment}
-          onSaved={() => {
-            setOpen(false);
-            base.onChange();
-          }}
-          onCancel={() => setOpen(false)}
+          onSaved={() => base.onChange()}
+          onCancel={onClose}
+          title={done.length ? "Add more" : null}
         />
-      ) : (
-        <button type="button" className="secondary" onClick={() => setOpen(true)}>
-          Log cardio or a mat workout
-        </button>
-      )}
-      <p className="hint">Optional. Anything counts: treadmill, a walk, jump rope, or floor exercises at home.</p>
-    </section>
+      </div>
+    </div>
   );
 }

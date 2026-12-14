@@ -12,7 +12,7 @@ the tested engine does. The AI's job is the conversation.
   mat today (or back to the gym), stop suggesting an exercise, or favorite one. Goal,
   days, gyms and injuries stay in Profile.
 - **Cardio**: this week's minutes against the target, what's logged (with calories),
-  today's warm-up, finisher and stretches.
+  today's cool-down stretches.
 - **Answer basics** on recovery, sleep and nutrition (protein, creatine).
 
 "Ask the coach why" under every target on Today opens the coach with that question.

@@ -1,28 +1,28 @@
-// Home ("Today"): check in, then do today's workout: targets per exercise, log each
-// set, rest timer, PR celebrations. The safety layer comes first: a red flag in the
-// check-in replaces the workout with "stop and get help".
+// Today: check in, then do today's workout. Each exercise is a set table pre-filled with
+// last time's numbers; log each set, rest timer, PR celebrations. Two tiles on top: time
+// at the gym and cardio. The safety layer comes first: a red flag in the check-in
+// replaces the workout with "stop and get help". Your history, next sessions and every
+// plan choice live on the Activity tab.
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate } from "react-router";
 
 import { ApiError, api } from "../api";
 import { savedMinutes, saveMinutes } from "../coach";
 import { CheckInCard } from "../components/CheckInCard";
-import { EquipmentArt } from "../components/EquipmentArt";
-import { ExerciseLogger } from "../components/ExerciseLogger";
 import { DayEditor } from "../components/DayEditor";
+import { ExerciseLogger } from "../components/ExerciseLogger";
 import { ExercisePicker } from "../components/ExercisePicker";
 import { GymTimer } from "../components/GymTimer";
 import { RestTimer } from "../components/RestTimer";
-import { ActivityCard, AfterWorkout, WarmupCard, WarmupTile } from "../components/TodayExtras";
 import { TabBar } from "../components/TabBar";
-import { SYNCED_EVENT, getStatus, syncEvents } from "../offline/status";
-import { goalName } from "../labels";
+import { AfterWorkout, CardioSheet, CardioTile } from "../components/TodayExtras";
+import { sessionEmoji } from "../emoji";
 import { formatWeight } from "../logging";
-import { WEEKDAY, WEEKDAY_FULL, addDaysISO, localISO, parseISO } from "../plan";
-import type { ActivityToday, Catalog, Gym, LoggedSet, Profile, TrainingToday, Week } from "../types";
-import { kgToLb, round1 } from "../units";
+import { SYNCED_EVENT, getStatus, syncEvents } from "../offline/status";
+import { WEEKDAY_FULL, addDaysISO, localISO, parseISO } from "../plan";
+import type { ActivityToday, Catalog, CurrentSplit, Gym, LoggedSet, PlanDay, Profile, TrainingToday } from "../types";
 
-type Base = { profile: Profile; gym: Gym | undefined; gyms: Gym[]; week: Week; catalog: Catalog };
+type Base = { profile: Profile; gym: Gym | undefined; gyms: Gym[]; split: CurrentSplit; catalog: Catalog };
 
 const MAT_PLACE = "home (mat only)";
 type Load =
@@ -42,7 +42,9 @@ export function HomePage() {
   const today = localISO();
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [training, setTraining] = useState<TrainingToday | null>(null);
+  const [next, setNext] = useState<PlanDay | null>(null);
   const [minutes, setMinutes] = useState<number | null>(null);
+  const [fullMinutes, setFullMinutes] = useState(0);
   const [checkInSkipped, setCheckInSkipped] = useState(() => {
     try {
       return localStorage.getItem(skippedCheckInKey(today)) === "1";
@@ -58,10 +60,11 @@ export function HomePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [extras, setExtras] = useState<ActivityToday | null>(null);
-  // Swapping one exercise for another (its id), or adding one ("add"), for today.
-  const [picking, setPicking] = useState<string | null>(null);
+  const [picking, setPicking] = useState<string | null>(null); // swapping this exercise for today
   const [editing, setEditing] = useState(false); // editing the day's exercise list
-  const [warmupOpen, setWarmupOpen] = useState(false);
+  const [cardioOpen, setCardioOpen] = useState(false);
+  const [visitOpen, setVisitOpen] = useState(false);
+  const [overdue, setOverdue] = useState(false); // checked in for over 2 hours
 
   const loadExtras = useCallback(async () => {
     try {
@@ -74,7 +77,9 @@ export function HomePage() {
   const loadTraining = useCallback(
     async (m: number | null) => {
       const q = m ? `&minutes=${m}` : "";
-      setTraining(await api<TrainingToday>(`/training/today?today=${today}${q}`));
+      const t = await api<TrainingToday>(`/training/today?today=${today}${q}`);
+      setTraining(t);
+      if (!m) setFullMinutes(t.day.minutes);
     },
     [today],
   );
@@ -83,18 +88,22 @@ export function HomePage() {
     try {
       const profile = await api<Profile>("/profile");
       const [gyms, catalog] = await Promise.all([api<Gym[]>("/gyms"), api<Catalog>("/catalog")]);
-      let week: Week;
+      let split: CurrentSplit;
       try {
-        week = await api<Week>(`/plan/week?today=${today}`);
+        split = await api<CurrentSplit>("/plan/split");
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) return setLoad({ state: "needs-split" });
         throw err;
       }
       const kept = savedMinutes(today); // "shorten today" survives a reload
+      if (kept) await loadTraining(null);
       await loadTraining(kept);
       setMinutes(kept);
-      setLoad({ state: "ready", profile, gym: gyms.find((g) => g.is_active), gyms, week, catalog });
+      setLoad({ state: "ready", profile, gym: gyms.find((g) => g.is_active), gyms, split, catalog });
       void loadExtras();
+      api<PlanDay[]>(`/plan/upcoming?today=${addDaysISO(today, 1)}&count=1`)
+        .then((d) => setNext(d[0] ?? null))
+        .catch(() => setNext(null));
     } catch (err) {
       setLoad(err instanceof ApiError && err.status === 404 ? { state: "needs-onboarding" } : { state: "error" });
     }
@@ -119,9 +128,7 @@ export function HomePage() {
     if (load.state !== "ready" || !getStatus().online) return;
     const tomorrow = addDaysISO(today, 1);
     const id = window.setTimeout(() => {
-      api(`/plan/week?today=${tomorrow}`)
-        .then(() => api(`/training/today?today=${tomorrow}`))
-        .catch(() => undefined);
+      api(`/training/today?today=${tomorrow}`).catch(() => undefined);
     }, 2000);
     return () => window.clearTimeout(id);
   }, [load.state, today]);
@@ -136,7 +143,7 @@ export function HomePage() {
 
   if (load.state === "loading") return <div className="splash">Loading…</div>;
   if (load.state === "needs-onboarding") return <Navigate to="/onboarding" replace />;
-  if (load.state === "needs-split") return <Navigate to="/plan/split" replace />;
+  if (load.state === "needs-split") return <Navigate to="/setup" replace />;
   if (load.state === "error" || !training)
     return (
       <div className="splash">
@@ -146,32 +153,29 @@ export function HomePage() {
       </div>
     );
 
-  const { profile: p, gym, gyms, week, catalog } = load;
+  const { profile: p, gym, gyms, split, catalog } = load;
   const units = p.unit_system;
-  const weight = (kg: number) => (units === "metric" ? `${round1(kg)} kg` : `${round1(kgToLb(kg))} lb`);
-  const timeline = p.advice.find((a) => a.code === "timeline");
-  const gear = gym?.equipment.slice(0, 4) ?? [];
   const now = new Date();
   const day = training.day;
-  const fullMinutes = week.days.find((d) => d.date === today)?.minutes ?? day.minutes;
-  const next = week.days.find((d) => d.date > today && d.status === "planned");
   const muscleName = (id: string) => catalog.muscles.find((m) => m.id === id)?.name ?? id;
+  const lifting = (day.status === "planned" || day.status === "done") && !training.stop;
   const needsCheckIn = day.status === "planned" && !training.readiness && !checkInSkipped;
-  const planned = day.status === "planned" && !training.stop;
   const setsDone = training.exercises.reduce((n, e) => n + e.logged.length, 0);
   const setsTotal = day.exercises.reduce((n, e) => n + e.sets, 0);
+  const started = setsDone > 0 || day.status === "done";
   const doneIds = new Set(
     day.exercises
       .filter((e) => (training.exercises.find((x) => x.exercise_id === e.exercise_id)?.logged.length ?? 0) >= e.sets)
       .map((e) => e.exercise_id),
   );
-  const exDone = doneIds.size;
   // The exercise you're on: the first one not finished. It opens by itself.
   const currentId = day.exercises.find((e) => !doneIds.has(e.exercise_id))?.exercise_id;
   const extraBase = { day: today, units, weightKg: p.weight_kg, catalog, onChange: () => void loadExtras() };
   const placeGym = day.place && day.place !== MAT_PLACE ? gyms.find((g) => g.name === day.place) : undefined;
   const placeValue = day.place === MAT_PLACE ? "mat" : (placeGym?.id ?? gym?.id ?? "");
-  const placeEquipment = day.place === MAT_PLACE ? ["mat"] : (placeGym ?? gym)?.equipment ?? [];
+  const placeEquipment = day.place === MAT_PLACE ? ["mat"] : ((placeGym ?? gym)?.equipment ?? []);
+  const heading =
+    day.status === "planned" || day.status === "done" ? day.session_name : day.status === "rest" ? "Rest day" : "Skipped";
 
   function choosePlace(value: string) {
     void run(async () => {
@@ -202,30 +206,23 @@ export function HomePage() {
     await loadTraining(m);
   }
 
-  function onLogged(exerciseId: string, set: LoggedSet) {
+  function updateLogged(exerciseId: string, change: (logged: LoggedSet[]) => LoggedSet[]) {
     if (!training) return;
     setTraining({
       ...training,
-      exercises: training.exercises.map((x) =>
-        x.exercise_id === exerciseId ? { ...x, logged: [...x.logged.filter((s) => s.id !== set.id), set] } : x,
-      ),
+      day: { ...training.day, status: "done" },
+      exercises: training.exercises.map((x) => (x.exercise_id === exerciseId ? { ...x, logged: change(x.logged) } : x)),
     });
+  }
+
+  function onLogged(exerciseId: string, set: LoggedSet) {
+    updateLogged(exerciseId, (logged) => [...logged.filter((s) => s.id !== set.id), set]);
     const ex = day.exercises.find((x) => x.exercise_id === exerciseId);
     if (ex) setRest({ endsAt: Date.now() + ex.rest_seconds * 1000, total: ex.rest_seconds });
     if (set.pr) {
       setToast(`New personal record! ${ex?.name}: ${formatWeight(set.weight_kg, units)} × ${set.reps}`);
       navigator.vibrate?.(80);
     }
-  }
-
-  function onDeleted(exerciseId: string, id: string) {
-    if (!training) return;
-    setTraining({
-      ...training,
-      exercises: training.exercises.map((x) =>
-        x.exercise_id === exerciseId ? { ...x, logged: x.logged.filter((s) => s.id !== id) } : x,
-      ),
-    });
   }
 
   function skipCheckIn() {
@@ -243,8 +240,8 @@ export function HomePage() {
         <header className="page-head">
           <div>
             <p className="greeting">{now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
-            <h1>{day.status === "planned" ? day.session_name : day.status === "rest" ? "Rest day" : "Today"}</h1>
-            {day.status === "planned" && (
+            <h1>{heading}</h1>
+            {lifting && (
               <p className="muted small">
                 {day.focus.slice(0, 3).map(muscleName).join(", ")} · about {day.minutes} min
               </p>
@@ -253,13 +250,7 @@ export function HomePage() {
           <div className="head-right">
             <Link to="/profile" className="avatar" aria-label="Settings">
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-                <path
-                  d="M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                />
+                <path d="M12 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
               </svg>
             </Link>
           </div>
@@ -293,8 +284,42 @@ export function HomePage() {
 
         {!training.stop && !needsCheckIn && (
           <section className="today" aria-label="Today's workout">
-            {day.status === "skipped" && <p className="muted">Skipped today.</p>}
-            {training.deload && <p className="muted small">Deload week: lighter on purpose.</p>}
+            {overdue && (
+              <div className="banner warn" role="status">
+                <span>You've been checked in for over 2 hours. Forgot to check out?</span>
+                <button type="button" className="text-btn" onClick={() => setVisitOpen(true)}>
+                  Fix it
+                </button>
+              </div>
+            )}
+
+            {lifting && setsTotal > 0 && (
+              <div className="day-progress">
+                <div className="day-progress-text">
+                  <span>
+                    {doneIds.size} of {day.exercises.length} exercises
+                  </span>
+                  <span>
+                    {setsDone} of {setsTotal} sets
+                  </span>
+                </div>
+                <span className="bar" aria-hidden="true">
+                  <span style={{ width: `${Math.min(100, Math.round((setsDone / setsTotal) * 100))}%` }} />
+                </span>
+              </div>
+            )}
+
+            <div className="tiles">
+              <GymTimer
+                day={today}
+                visit={training.visit ?? null}
+                onChange={(v) => setTraining({ ...training, visit: v })}
+                editing={visitOpen}
+                onEdit={setVisitOpen}
+                onOverdue={setOverdue}
+              />
+              {extras && <CardioTile t={extras} onOpen={() => setCardioOpen(true)} />}
+            </div>
 
             {training.suggest_rest && !easyChosen && (
               <div className="advice-block">
@@ -315,35 +340,13 @@ export function HomePage() {
               </div>
             )}
 
-            {planned && (!training.suggest_rest || easyChosen) && (
+            {lifting && (!training.suggest_rest || easyChosen) && (
               <>
-                {setsTotal > 0 && (
-                  <div className="day-progress">
-                    <div className="day-progress-text">
-                      <span>
-                        {exDone} of {day.exercises.length} exercises
-                      </span>
-                      <span>
-                        {setsDone} of {setsTotal} sets
-                      </span>
-                    </div>
-                    <span className="bar" aria-hidden="true">
-                      <span style={{ width: `${Math.round((setsDone / setsTotal) * 100)}%` }} />
-                    </span>
-                  </div>
-                )}
-
-                <div className="tiles">
-                  <GymTimer day={today} visit={training.visit ?? null} onChange={(v) => setTraining({ ...training, visit: v })} />
-                  {extras?.warmup && <WarmupTile s={extras.warmup} open={warmupOpen} onToggle={() => setWarmupOpen(!warmupOpen)} />}
-                </div>
-                {warmupOpen && extras?.warmup && <WarmupCard s={extras.warmup} base={extraBase} />}
-
                 <div className="options-row">
-                  {(setsDone === 0 || day.place) && (
+                  {(!started || day.place) && (
                     <label className="pill-select">
                       <span className="sr-only">Training at</span>
-                      <select value={placeValue} disabled={busy || setsDone > 0} onChange={(e) => choosePlace(e.target.value)}>
+                      <select value={placeValue} disabled={busy || started} onChange={(e) => choosePlace(e.target.value)}>
                         {gyms.map((g) => (
                           <option key={g.id} value={g.id}>
                             {g.name}
@@ -394,40 +397,41 @@ export function HomePage() {
                     onDone={() => setEditing(false)}
                   />
                 ) : (
-                <ol className="exercises">
-                  {day.exercises.map((e) => {
-                    const t = training.exercises.find((x) => x.exercise_id === e.exercise_id);
-                    return t ? (
-                      <ExerciseLogger
-                        key={`${e.exercise_id}-${minutes}`}
-                        startOpen={e.exercise_id === currentId}
-                        exercise={e}
-                        target={t.target}
-                        logged={t.logged}
-                        load={t.load}
-                        last={t.last}
-                        units={units}
-                        day={today}
-                        onLogged={(s) => onLogged(e.exercise_id, s)}
-                        onDeleted={(id) => onDeleted(e.exercise_id, id)}
-                        onSwap={() => setPicking(e.exercise_id)}
-                      />
-                    ) : null;
-                  })}
-                </ol>
+                  <ol className="exercises">
+                    {day.exercises.map((e) => {
+                      const t = training.exercises.find((x) => x.exercise_id === e.exercise_id);
+                      return t ? (
+                        <ExerciseLogger
+                          key={`${e.exercise_id}-${minutes}`}
+                          startOpen={e.exercise_id === currentId}
+                          exercise={e}
+                          target={t.target}
+                          logged={t.logged}
+                          load={t.load}
+                          last={t.last}
+                          units={units}
+                          day={today}
+                          onLogged={(s) => onLogged(e.exercise_id, s)}
+                          onEdited={(s) => updateLogged(e.exercise_id, (logged) => logged.map((x) => (x.id === s.id ? s : x)))}
+                          onDeleted={(id) => updateLogged(e.exercise_id, (logged) => logged.filter((s) => s.id !== id))}
+                          onSwap={() => setPicking(e.exercise_id)}
+                        />
+                      ) : null;
+                    })}
+                  </ol>
                 )}
                 {extras && <AfterWorkout t={extras} base={extraBase} />}
-                {setsDone === 0 && (
+                {!started && (
                   <div className="actions">
                     <button type="button" className="secondary" onClick={() => setChanging(!changing)}>
-                      {changing ? "Keep this workout" : "Change today's workout"}
+                      {changing ? "Keep this workout" : "Do a different session"}
                     </button>
                     <button
                       type="button"
-                      className="link danger"
+                      className="text-btn danger"
                       disabled={busy}
                       onClick={() => {
-                        if (window.confirm("Skip today? The rest of your week will be re-planned around it.")) {
+                        if (window.confirm("Skip today? This session waits for your next training day.")) {
                           void run(() => api(`/plan/days/${today}/skip`, { method: "POST", body: { today } }));
                         }
                       }}
@@ -439,32 +443,32 @@ export function HomePage() {
               </>
             )}
 
-            {day.status === "rest" && (
-              <p className="muted">
-                Recovery is when muscle is built.
-                {next && ` Next: ${next.session_name} on ${WEEKDAY_FULL[parseISO(next.date).getDay()]}.`}
-              </p>
+            {day.status === "rest" && !training.stop && (
+              <div className="rest-block">
+                <p className="muted">
+                  Recovery is when muscle is built.
+                  {next && ` Next: ${sessionEmoji(next.session_name, next.focus)} ${next.session_name} on ${WEEKDAY_FULL[parseISO(next.date).getDay()]}.`}
+                </p>
+                <button type="button" className="secondary" onClick={() => setChanging(!changing)}>
+                  {changing ? "Rest after all" : "Train today anyway"}
+                </button>
+              </div>
             )}
 
             {day.status === "skipped" && (
               <div className="actions">
-                <p className="muted">Your week was re-planned around it.</p>
-                <button
-                  type="button"
-                  className="link"
-                  disabled={busy}
-                  onClick={() => run(() => api(`/plan/days/${today}`, { method: "DELETE" }))}
-                >
+                <p className="muted">Skipped. Your session waits for your next training day.</p>
+                <button type="button" className="text-btn" disabled={busy} onClick={() => run(() => api(`/plan/days/${today}`, { method: "DELETE" }))}>
                   Train today after all
                 </button>
               </div>
             )}
 
-            {changing && planned && (
+            {changing && (day.status === "planned" || day.status === "rest") && (
               <div className="change-panel">
-                <h3>Do a different session</h3>
+                <h3>Pick a session</h3>
                 <div className="choices">
-                  {week.split.sessions
+                  {split.sessions
                     .filter((s) => s.key !== day.session_key)
                     .map((s) => (
                       <button
@@ -472,11 +476,11 @@ export function HomePage() {
                         type="button"
                         className="choice"
                         disabled={busy}
-                        onClick={() =>
-                          run(() => api(`/plan/days/${today}/swap`, { method: "POST", body: { session_key: s.key, today } }))
-                        }
+                        onClick={() => run(() => api(`/plan/days/${today}/swap`, { method: "POST", body: { session_key: s.key, today } }))}
                       >
-                        <strong>{s.name}</strong>
+                        <strong>
+                          {sessionEmoji(s.name, s.focus)} {s.name}
+                        </strong>
                         <small>{s.focus.map(muscleName).join(", ")}</small>
                       </button>
                     ))}
@@ -506,7 +510,7 @@ export function HomePage() {
                 >
                   Build my session
                 </button>
-                <p className="hint">Your planned session moves later in the week. Muscles trained yesterday are kept light.</p>
+                <p className="hint">The session you pick counts as done, so the one you were due comes next time.</p>
               </div>
             )}
             {error && (
@@ -514,95 +518,25 @@ export function HomePage() {
                 {error}
               </p>
             )}
-
-            <div className="week" aria-label="This week">
-              {week.days.map((d) => {
-                const date = parseISO(d.date);
-                const doneDay = (d.logged_sets ?? 0) > 0 || (d.date === today && setsDone > 0);
-                return (
-                  <Link
-                    to="/plan"
-                    key={d.date}
-                    className={`${d.status === "planned" ? "train" : d.status} ${d.date === today ? "is-today" : ""} ${doneDay ? "done" : ""}`}
-                    aria-label={`${WEEKDAY_FULL[date.getDay()]}: ${doneDay ? "done" : d.status === "planned" ? d.session_name : d.status}`}
-                  >
-                    <i>{doneDay ? "✓" : ""}</i>
-                    {WEEKDAY[date.getDay()].slice(0, 2)}
-                  </Link>
-                );
-              })}
-            </div>
           </section>
         )}
 
-        {!training.stop && extras && <ActivityCard t={extras} base={extraBase} equipment={placeEquipment} />}
-
-        <section className="card">
-          <div className="card-head">
-            <h2>{goalName(p.goal)}</h2>
-            <Link to="/profile" className="link small">
-              Details
-            </Link>
-          </div>
-          <div className="stats">
-            <div className="stat">
-              <span className="muted small">Now</span>
-              <b>{weight(p.weight_kg)}</b>
-            </div>
-            <div className="stat">
-              <span className="muted small">Target</span>
-              <b>
-                {p.target_weight_kg !== null
-                  ? weight(p.target_weight_kg)
-                  : p.target_body_fat_pct !== null
-                    ? `${p.target_body_fat_pct}% fat`
-                    : "Not set"}
-              </b>
-            </div>
-          </div>
-          {timeline && <p className="muted small">{timeline.message}</p>}
-        </section>
-
-        <section className="card">
-          <div className="card-head">
-            <div>
-              <h2>{gym?.name ?? "No gym yet"}</h2>
-              <span className="muted small">
-                {gym ? `${gym.equipment.length} pieces of equipment` : "Add one so your plan knows what's there."}
-              </span>
-            </div>
-            <Link to="/gyms" className="link small">
-              Change
-            </Link>
-          </div>
-          {gear.length > 0 && (
-            <div className="gear">
-              {gear.map((id) => (
-                <span key={id}>
-                  <EquipmentArt id={id} size={34} />
-                </span>
-              ))}
-              {gym && gym.equipment.length > gear.length && <span className="more">+{gym.equipment.length - gear.length}</span>}
-            </div>
-          )}
-        </section>
-        {picking && planned && (
+        {picking && lifting && (
           <ExercisePicker
-            title={picking === "add" ? "Add an exercise" : `Instead of ${day.exercises.find((x) => x.exercise_id === picking)?.name ?? "this"}`}
+            title={`Swap ${day.exercises.find((x) => x.exercise_id === picking)?.name ?? "this"}`}
             catalog={catalog}
             exclude={day.exercises.map((x) => x.exercise_id)}
-            like={picking === "add" ? undefined : picking}
-            muscles={picking === "add" ? day.focus : (day.exercises.find((x) => x.exercise_id === picking)?.primary ?? [])}
+            like={picking}
+            muscles={day.exercises.find((x) => x.exercise_id === picking)?.primary ?? []}
             onClose={() => setPicking(null)}
             onPick={async (id) => {
-              const change =
-                picking === "add" ? { op: "add" as const, exercise_id: id } : { op: "replace" as const, exercise_id: picking, with_id: id };
-              await api(`/plan/days/${today}/exercises`, { method: "POST", body: { today, ...change } });
+              await api(`/plan/days/${today}/exercises`, { method: "POST", body: { today, op: "replace", exercise_id: picking, with_id: id } });
               setPicking(null);
               await refresh();
             }}
           />
         )}
+        {cardioOpen && extras && <CardioSheet t={extras} base={extraBase} equipment={placeEquipment} onClose={() => setCardioOpen(false)} />}
       </main>
       {toast && (
         <div className="toast" role="status">

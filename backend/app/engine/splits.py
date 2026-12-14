@@ -493,3 +493,14 @@ def template_from_muscles(key: str, name: str, muscles: list[str]) -> SessionTem
             accessories.append(Slot(patterns, "accessory", (m,), 3))
     slots = mains + accessories  # heavy lifts first, while you're fresh
     return SessionTemplate(key, name, tuple(ordered), tuple(slots))
+
+
+def template_with_extras(
+    base: SessionTemplate, key: str, name: str, extra_muscles: list[str]
+) -> SessionTemplate:
+    """A split's session with muscles added to it ("Push, plus abs"): the session as
+    designed, then one accessory for each added muscle it doesn't already train."""
+    covered = {m for s in base.slots for m in s.muscles} | set(base.focus)
+    extra = [m for m in dict.fromkeys(extra_muscles) if m not in covered]
+    slots = base.slots + tuple(Slot(MUSCLE_PATTERNS[m], "accessory", (m,), 2) for m in extra)
+    return SessionTemplate(key, name, base.focus + tuple(extra), slots, base.style)

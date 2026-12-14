@@ -89,7 +89,7 @@ def check(a: Action, ctx: CoachContext) -> Checked:
         return Checked(a, True, f"Do {ctx.sessions[a.session_key]} today instead", "")
 
     if a.type == "shorten_today":
-        if t.status != "planned":
+        if t.status not in ("planned", "done"):
             return _no(a, "there's no workout today to shorten")
         if a.minutes not in SHORTER:
             return _no(a, "sessions can be shortened to 30 or 45 minutes")
